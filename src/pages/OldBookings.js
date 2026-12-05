@@ -58,6 +58,35 @@ const FIELD_LABELS = {
   is_meta_conversion:   'Meta Conversion',
 };
 
+// Filter vocabularies whose labels differ from the API keys
+const CONTACT_OPTS = [
+  { key: 'both',      label: 'Phone & email' },
+  { key: 'hasPhone',  label: 'Has phone' },
+  { key: 'phoneOnly', label: 'Phone only' },
+  { key: 'emailOnly', label: 'Email only' },
+  { key: 'none',      label: 'No contact info' },
+];
+const FLAG_OPTS = [
+  { key: 'promohunter',     label: 'Promo hunter' },
+  { key: 'companion',       label: 'Has companion' },
+  { key: 'ots',             label: 'OTS' },
+  { key: 'cancelvalidated', label: 'Cancel validated' },
+  { key: 'followup',        label: 'Has follow-up' },
+];
+// One-click work queues — each replaces the current filters with a ready-made set
+const qv = (field, fieldLabel, value, displayValue, extra = {}) =>
+  ({ id: `qv-${field}`, field, fieldLabel, operator: 'is', value, dateFrom: '', dateTo: '', displayValue, ...extra });
+const QUICK_VIEWS = [
+  { key: 'today',    label: "Today's appointments", filters: [qv('appointmentDate', 'Appointment Date', 'today', 'Today')] },
+  { key: 'underage', label: 'Underage pending',      filters: [qv('underageStatus', 'Underage Status', 'Pending', 'Pending', { values: ['Pending'] })] },
+  { key: 'double',   label: 'Double-booking pending', filters: [qv('dbStatus', 'Double Booking Status', 'Pending', 'Pending', { values: ['Pending'] })] },
+  { key: 'followup', label: 'Follow-ups due',        filters: [qv('followUp', 'Follow-up', 'today', 'Due today')] },
+  { key: 'overdue',  label: 'Overdue follow-ups',    filters: [qv('followUp', 'Follow-up', 'overdue', 'Overdue')] },
+  { key: 'promo',    label: 'Promo hunters',         filters: [qv('flags', 'Flags', 'Promo hunter', 'Promo hunter', { values: ['Promo hunter'] })] },
+  { key: 'comeback', label: 'Comeback & bought',     filters: [qv('status', 'Status', 'Comeback & bought', 'Comeback & bought', { values: ['Comeback & bought'] })] },
+  { key: 'nocontact', label: 'No contact info',      filters: [qv('contact', 'Contact Info', 'No contact info', 'No contact info')] },
+];
+
 function OldBookings() {
   const [user, setUser] = useState(null);
   const [bookings, setBookings] = useState([]);
@@ -87,6 +116,7 @@ function OldBookings() {
   const [builderOperator, setBuilderOperator] = useState('is');
   const [builderValue, setBuilderValue] = useState('');
   const [builderValues, setBuilderValues] = useState([]); // multi-select
+  const [chipQuery, setChipQuery] = useState(''); // narrows long option lists (e.g. 79 treatments)
   const [builderDateFrom, setBuilderDateFrom] = useState('');
   const [builderDateTo, setBuilderDateTo] = useState('');
   const [editingFilterId, setEditingFilterId] = useState(null);
@@ -244,15 +274,36 @@ function OldBookings() {
     { key: 'branch',          fieldLabel: 'Branch',           type: 'select',     multiSelect: true,  options: branches.filter(b => b !== 'All') },
     { key: 'status',          fieldLabel: 'Status',           type: 'select',     multiSelect: true,  options: bookingStatuses.filter(s => s !== 'All') },
     { key: 'agent',           fieldLabel: 'Agent',            type: 'select',     multiSelect: true,  options: agents },
-    { key: 'gender',          fieldLabel: 'Gender',           type: 'select',     multiSelect: false, options: ['Male', 'Female'] },
+    { key: 'treatment',       fieldLabel: 'Treatment',        type: 'select',     multiSelect: true,  options: treatments },
+    { key: 'paymentMode',     fieldLabel: 'Payment Mode',     type: 'select',     multiSelect: true,  options: ['Cash', 'Credit', 'Debit', 'Unknown'] },
+    { key: 'underageStatus',  fieldLabel: 'Underage Status',  type: 'select',     multiSelect: true,  options: ['Pending', 'Approved', 'Rejected'] },
+    { key: 'dbStatus',        fieldLabel: 'Double Booking Status', type: 'select', multiSelect: true, options: ['Pending', 'Approved', 'Rejected'] },
+    { key: 'contact',         fieldLabel: 'Contact Info',     type: 'select',     multiSelect: false, single: true, options: CONTACT_OPTS.map(o => o.label) },
+    { key: 'flags',           fieldLabel: 'Flags',            type: 'select',     multiSelect: true,  options: FLAG_OPTS.map(o => o.label) },
+    { key: 'gender',          fieldLabel: 'Gender',           type: 'select',     multiSelect: false, single: true, options: ['Male', 'Female'] },
+    { key: 'age',             fieldLabel: 'Age',              type: 'range',      unit: 'yrs' },
+    { key: 'price',           fieldLabel: 'Total Price (₱)',  type: 'range',      unit: '₱' },
     {
       key: 'createdDate', fieldLabel: 'Booked On', type: 'datepreset',
       options: [
-        { value: 'today',  label: 'Today' },
-        { value: 'last7',  label: 'Last 7 Days' },
-        { value: 'last30', label: 'Last 30 Days' },
-        { value: 'last90', label: 'Last 90 Days' },
-        { value: 'custom', label: 'Custom Range' },
+        { value: 'today',     label: 'Today' },
+        { value: 'yesterday', label: 'Yesterday' },
+        { value: 'thisWeek',  label: 'This Week' },
+        { value: 'last7',     label: 'Last 7 Days' },
+        { value: 'thisMonth', label: 'This Month' },
+        { value: 'lastMonth', label: 'Last Month' },
+        { value: 'last30',    label: 'Last 30 Days' },
+        { value: 'last90',    label: 'Last 90 Days' },
+        { value: 'custom',    label: 'Custom Range' },
+      ]
+    },
+    {
+      key: 'followUp', fieldLabel: 'Follow-up', type: 'datepreset',
+      options: [
+        { value: 'today',   label: 'Due today' },
+        { value: 'overdue', label: 'Overdue' },
+        { value: 'next7',   label: 'Next 7 days' },
+        { value: 'any',     label: 'Any follow-up set' },
       ]
     },
     {
@@ -288,6 +339,15 @@ function OldBookings() {
       if (f.field === 'branch')  addList('branch', f);
       if (f.field === 'status')  addList('status', f);
       if (f.field === 'agent')   addList('agent', f);
+      if (f.field === 'treatment')      addList('treatment', f);
+      if (f.field === 'underageStatus') addList('underageStatus', f);
+      if (f.field === 'dbStatus')       addList('dbStatus', f);
+      if (f.field === 'paymentMode')    addList('paymentMode', { ...f, value: (f.values || f.value.split(',')).map(v => v.toLowerCase()).join(',') });
+      if (f.field === 'flags')          addList('flags', { ...f, value: (f.values || f.value.split(',')).map(v => FLAG_OPTS.find(o => o.label === v)?.key).filter(Boolean).join(',') });
+      if (f.field === 'contact')        p.contact = CONTACT_OPTS.find(o => o.label === f.value)?.key;
+      if (f.field === 'followUp')       p.followUp = f.value;
+      if (f.field === 'age')   { if (f.min !== '') p.ageMin = f.min;   if (f.max !== '') p.ageMax = f.max; }
+      if (f.field === 'price') { if (f.min !== '') p.priceMin = f.min; if (f.max !== '') p.priceMax = f.max; }
       if (f.field === 'gender')  p.gender = f.value;
       if (f.field === 'createdDate') {
         if (f.value === 'custom') { p.createdStartDate = f.dateFrom; p.createdEndDate = f.dateTo; }
@@ -302,6 +362,7 @@ function OldBookings() {
   };
 
   const resetBuilder = () => {
+    setChipQuery('');
     setBuilderField('');
     setBuilderOperator('is');
     setBuilderValue('');
@@ -319,6 +380,11 @@ function OldBookings() {
   };
 
   const canApplyFilter = () => {
+    if (getFieldConfig(builderField)?.type === 'range') {
+      const a = builderDateFrom, b = builderDateTo;
+      if (a === '' && b === '') return false;
+      return !(a !== '' && b !== '' && Number(a) > Number(b));
+    }
     if (!builderField || (!builderValue && builderValues.length === 0)) return false;
     const cfg = getFieldConfig(builderField);
     if (cfg?.multiSelect) return builderValues.length > 0;
@@ -334,6 +400,11 @@ function OldBookings() {
     if (multi) {
       const label = builderValues.join(', ');
       displayValue = builderOperator === 'is not' ? `≠ ${label}` : label;
+    } else if (config?.type === 'range') {
+      const u = config.unit === '₱' ? '₱' : '';
+      displayValue = builderDateFrom !== '' && builderDateTo !== ''
+        ? `${u}${builderDateFrom} – ${u}${builderDateTo}`
+        : builderDateFrom !== '' ? `≥ ${u}${builderDateFrom}` : `≤ ${u}${builderDateTo}`;
     } else if (config?.type === 'datepreset') {
       if (builderValue === 'custom') displayValue = `${builderDateFrom} – ${builderDateTo}`;
       else displayValue = config.options.find(o => o.value === builderValue)?.label || builderValue;
@@ -349,14 +420,16 @@ function OldBookings() {
       operator: builderOperator,
       value: multi ? builderValues.join(',') : builderValue,
       values: multi ? builderValues : undefined,
-      dateFrom: builderDateFrom,
-      dateTo: builderDateTo,
+      dateFrom: config?.type === 'range' ? '' : builderDateFrom,
+      dateTo: config?.type === 'range' ? '' : builderDateTo,
+      min: config?.type === 'range' ? builderDateFrom : undefined,
+      max: config?.type === 'range' ? builderDateTo : undefined,
       displayValue,
     };
     if (editingFilterId) {
       setActiveFilters(prev => prev.map(f => f.id === editingFilterId ? newFilter : f));
-    } else if (getFieldConfig(builderField)?.type === 'datepreset' || builderField === 'gender') {
-      // Date/gender filters can't meaningfully stack — replace any existing one
+    } else if (['datepreset', 'range'].includes(getFieldConfig(builderField)?.type) || getFieldConfig(builderField)?.single) {
+      // Date / range / single-choice filters can't meaningfully stack — replace any existing one
       setActiveFilters(prev => [...prev.filter(f => f.field !== builderField), newFilter]);
     } else {
       // Branch / Status / Agent filters stack, enabling is + is-not on the same field
@@ -495,8 +568,8 @@ function OldBookings() {
       setBuilderValue(filter.value);
       setBuilderValues([]);
     }
-    setBuilderDateFrom(filter.dateFrom || '');
-    setBuilderDateTo(filter.dateTo || '');
+    setBuilderDateFrom(cfg?.type === 'range' ? (filter.min ?? '') : (filter.dateFrom || ''));
+    setBuilderDateTo(cfg?.type === 'range' ? (filter.max ?? '') : (filter.dateTo || ''));
     setShowBuilder(true);
   };
   // ── end quick filter system ────────────────────────────────────────────────
@@ -720,6 +793,25 @@ function OldBookings() {
         {/* ── Monday.com-style Quick Filter Bar ──────────────────────── */}
         <div className="qf-bar">
 
+          {/* Quick views — ready-made work queues */}
+          <div className="qf-quickviews" role="group" aria-label="Quick views">
+            <span className="qf-qv-label">Quick views</span>
+            {QUICK_VIEWS.map(v => {
+              const active = activeFilters.length === v.filters.length &&
+                v.filters.every(qf => activeFilters.some(af => af.field === qf.field && af.value === qf.value));
+              return (
+                <button
+                  key={v.key}
+                  className={`qf-qv-chip${active ? ' active' : ''}`}
+                  onClick={() => { setActiveFilters(active ? [] : v.filters.map(x => ({ ...x }))); setPage(1); setSelectedIds(new Set()); }}
+                  title={active ? 'Click to clear' : `Show ${v.label.toLowerCase()}`}
+                >
+                  {v.label}
+                </button>
+              );
+            })}
+          </div>
+
           {/* Toolbar row */}
           <div className="qf-toolbar">
             <div className="qf-left">
@@ -844,7 +936,7 @@ function OldBookings() {
                   <label>Field</label>
                   <select
                     value={builderField}
-                    onChange={e => { setBuilderField(e.target.value); setBuilderValue(''); setBuilderOperator('is'); setBuilderDateFrom(''); setBuilderDateTo(''); }}
+                    onChange={e => { setBuilderField(e.target.value); setBuilderValue(''); setBuilderValues([]); setChipQuery(''); setBuilderOperator('is'); setBuilderDateFrom(''); setBuilderDateTo(''); }}
                   >
                     <option value="">Select field...</option>
                     {FILTER_FIELDS.map(f => (
@@ -856,14 +948,14 @@ function OldBookings() {
                 {/* Select field: operator + value chips */}
                 {builderField && getFieldConfig(builderField)?.type === 'select' && (
                   <>
-                    <div className="qf-builder-row">
+                    {!getFieldConfig(builderField)?.single && <div className="qf-builder-row">
                       <label>Condition</label>
                       <div className="qf-operator-btns">
                         {['is', 'is not'].map(op => (
                           <button key={op} className={`qf-op-btn${builderOperator === op ? ' active' : ''}`} onClick={() => setBuilderOperator(op)}>{op}</button>
                         ))}
                       </div>
-                    </div>
+                    </div>}
                     <div className="qf-builder-row">
                       <label>
                         Value
@@ -871,8 +963,20 @@ function OldBookings() {
                           <span className="qf-multi-hint"> · {builderValues.length} selected</span>
                         )}
                       </label>
+                      <div className="qf-value-col">
+                      {getFieldConfig(builderField).options.length > 15 && (
+                        <input
+                          className="qf-chip-search"
+                          placeholder={`Search ${getFieldConfig(builderField).options.length} options…`}
+                          value={chipQuery}
+                          onChange={e => setChipQuery(e.target.value)}
+                          autoFocus
+                        />
+                      )}
                       <div className="qf-value-chips">
-                        {getFieldConfig(builderField).options.map(opt => {
+                        {getFieldConfig(builderField).options
+                          .filter(opt => !chipQuery || String(opt).toLowerCase().includes(chipQuery.toLowerCase()) || builderValues.includes(opt))
+                          .map(opt => {
                           const selected = isMultiSelect(builderField)
                             ? builderValues.includes(opt)
                             : builderValue === opt;
@@ -891,6 +995,7 @@ function OldBookings() {
                             </button>
                           );
                         })}
+                      </div>
                       </div>
                     </div>
                   </>
@@ -924,6 +1029,21 @@ function OldBookings() {
                       </div>
                     )}
                   </>
+                )}
+
+                {/* Numeric range field (age, price): min and/or max */}
+                {builderField && getFieldConfig(builderField)?.type === 'range' && (
+                  <div className="qf-builder-row">
+                    <label title="Leave one side empty for “at least” / “at most”">Between</label>
+                    <div className="qf-custom-dates">
+                      <input type="number" min="0" placeholder="Min (optional)" value={builderDateFrom} onChange={e => setBuilderDateFrom(e.target.value)} onWheel={e => e.currentTarget.blur()} aria-label="Minimum" />
+                      <span>to</span>
+                      <input type="number" min="0" placeholder="Max (optional)" value={builderDateTo} onChange={e => setBuilderDateTo(e.target.value)} onWheel={e => e.currentTarget.blur()} aria-label="Maximum" />
+                    </div>
+                    {builderDateFrom !== '' && builderDateTo !== '' && Number(builderDateFrom) > Number(builderDateTo) && (
+                      <span className="qf-range-err">Min is larger than max</span>
+                    )}
+                  </div>
                 )}
               </div>
 

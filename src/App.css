@@ -5503,3 +5503,34 @@ body.sidebar-collapsed .main-content {
 @media (max-width: 900px) {
   .flyout-panel { width: 100%; min-width: 0; }
 }
+
+/* ── Master Bookings: quick views (one-click work queues) ─────────────────── */
+.qf-quickviews {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  padding: 2px 0 10px; margin-bottom: 8px;
+  border-bottom: 1px dashed var(--border-color);
+}
+.qf-qv-label {
+  font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em;
+  color: var(--text-secondary); margin-right: 4px;
+}
+.qf-qv-chip {
+  background: var(--card-bg); border: 1px solid var(--border-color); color: var(--text-primary);
+  border-radius: 999px; padding: 4px 11px; font-size: 12px; font-weight: 500; cursor: pointer;
+  white-space: nowrap; transition: border-color .15s, color .15s, background .15s;
+}
+.qf-qv-chip:hover:not(.active) { border-color: var(--accent-color, #579bfc); color: var(--accent-color, #579bfc); }
+.qf-qv-chip.active { background: var(--accent-color, #579bfc); border-color: var(--accent-color, #579bfc); color: #fff; }
+.qf-range-err { display: block; margin-top: 6px; font-size: 12px; color: #ef4444; }
+.qf-custom-dates input[type="number"] { width: 130px; }
+@media (max-width: 640px) {
+  .qf-quickviews { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 8px; }
+}
+.qf-chip-search {
+  width: 100%; margin-bottom: 8px; padding: 7px 11px; font-size: 12.5px;
+  border: 1.5px solid var(--border-color, #e2e8f0); border-radius: 8px;
+  background: var(--card-bg); color: var(--text-primary);
+}
+.qf-chip-search:focus { border-color: var(--accent-color, #579bfc); outline: none; }
+.qf-builder-row .qf-value-chips { max-height: 220px; overflow-y: auto; }
+.qf-value-col { display: flex; flex-direction: column; flex: 1; min-width: 0; }

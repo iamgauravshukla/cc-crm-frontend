@@ -7,6 +7,7 @@ const FIELDS = [
   { key: 'branch',          label: 'Branch' },
   { key: 'status',          label: 'Status' },
   { key: 'agent',           label: 'Agent' },
+  { key: 'treatment',       label: 'Treatment' },
   { key: 'bookingSchedule', label: 'Booking Schedule' },
   { key: 'bookedOn',        label: 'Booked On' },
 ];
@@ -132,7 +133,8 @@ function WidgetFilter({ options = {}, value = EMPTY_WFILTER, onApply, label }) {
   const optsFor = (field) =>
     field === 'branch' ? (options.branches || []) :
     field === 'status' ? (options.statuses || []) :
-    field === 'agent'  ? (options.agents || []) : [];
+    field === 'agent'  ? (options.agents || []) :
+    field === 'treatment' ? (options.treatments || []) : [];
 
   const addCond = () => setDraft((d) => ({ ...d, conditions: [...(d.conditions || []), { field: 'branch', op: 'is', value: [] }] }));
   const setCond = (i, patch) => setDraft((d) => ({ ...d, conditions: d.conditions.map((c, idx) => idx === i ? { ...c, ...patch } : c) }));

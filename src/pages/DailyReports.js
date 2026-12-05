@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { getDailyReports, getOTSBookings, getOverallBookings, getTomorrowBookings, getNext7DaysBookings, getCancellations, getArrivalsToday, getTomorrowSummary } from '../services/api';
+import { getDailyReports, getOTSBookings, getOverallBookings, getTomorrowBookings, getNext7DaysBookings, getCancellations, getArrivalsToday, getTomorrowSummary, getCCReportDrilldown } from '../services/api';
 import Sidebar from '../components/Sidebar';
 import Loader from '../components/Loader';
 import ReactApexChart from 'react-apexcharts';
@@ -12,6 +12,9 @@ import SavedViewsMenu from '../components/SavedViewsMenu';
 import { useFilterOptions } from '../hooks/useFilterOptions';
 import { branchColor } from '../utils/branchColors';
 import './DailyReports.css';
+
+// Comeback & bought today — reported on its own, never inside OTS / Overall
+const getComebackToday = (params) => getCCReportDrilldown('comeback-today', params);
 
 const DailyReports = () => {
   const [reports, setReports]     = useState(null);
@@ -101,7 +104,7 @@ const DailyReports = () => {
         ots: getOTSBookings, 'arrivals-today': getArrivalsToday,
         overall: getOverallBookings, tomorrow: getTomorrowBookings,
         next7days: getNext7DaysBookings, cancellations: getCancellations,
-        'tomorrow-summary': getTomorrowSummary,
+        'tomorrow-summary': getTomorrowSummary, comeback: getComebackToday,
       };
       const fn = apiMap[sectionName]; if (!fn) return;
       // The tomorrow-summary modal maps to the 'overall-tomorrow' widget; all others share the name.
@@ -165,8 +168,8 @@ const DailyReports = () => {
     colors: data.map((d, i) => branchColor(d.branch, i)),
     legend: { show: false },
     grid: { borderColor: isDark ? '#334155' : '#e2e8f0', strokeDashArray: 4 },
-    xaxis: { categories: data.map(d => d.branch), labels: { rotate:-40, style:{ colors: isDark ? '#94a3b8' : '#64748b', fontSize:'11px' } } },
-    yaxis: { labels: { style: { colors: isDark ? '#94a3b8' : '#64748b', fontSize:'11px' } } },
+    xaxis: { categories: data.map(d => d.branch), labels: { rotate:-40, rotateAlways: data.length > 6, trim: true, style:{ colors: isDark ? '#94a3b8' : '#64748b', fontSize:'11px' } } },
+    yaxis: { min: 0, forceNiceScale: true, labels: { formatter: v => (Number.isInteger(v) ? v : ''), style: { colors: isDark ? '#94a3b8' : '#64748b', fontSize:'11px' } } },
     tooltip: { theme: isDark ? 'dark' : 'light' },
     states: { active: { filter: { type: 'darken', value: 0.7 } } },
   });
@@ -268,6 +271,7 @@ const DailyReports = () => {
   const next7Data    = prepareBranchData(reports?.bookedNext7Days?.byBranch);
   const cancelData   = prepareBranchData(reports?.cancellations?.byBranch);
   const arrivalsData = prepareBranchData(reports?.arrivalsToday?.byBranch);
+  const comebackData = prepareBranchData(reports?.comebackToday?.byBranch);
 
   const tomorrowTotal   = Object.values(reports?.bookedTomorrow?.byBranch || {}).reduce((s,v) => s + v.count, 0);
   const next7Total      = Object.values(reports?.bookedNext7Days?.byBranch || {}).reduce((s,v) => s + v.count, 0);
@@ -276,7 +280,7 @@ const DailyReports = () => {
   const MODAL_LABELS = {
     ots:'Same-Day Bookings', overall:'Overall Bookings', 'arrivals-today':'Arrivals Today',
     tomorrow:'Tomorrow Bookings', next7days:'Next 7 Days', cancellations:'Cancellations',
-    'tomorrow-summary':'Tomorrow Summary'
+    'tomorrow-summary':'Tomorrow Summary', comeback:'Comeback & Bought Today'
   };
 
   return (
@@ -473,6 +477,22 @@ const DailyReports = () => {
               onExpand={() => handleExpandSection('tomorrow-summary')} />
           </div>
           <DrillDownPanel chartKey="overall-tomorrow" />
+        </div>
+
+        {/* Row 8 — Comeback & Bought (returning clients; excluded from OTS / Overall above) */}
+        <div className="dr-section">
+          <div className="dr-row">
+            <Snap id="chart-comeback" className="dr-chart-wrap">
+              <div className="wf-corner"><WidgetFilter options={filterOptions} label="Comeback & Bought" value={widgetFilters['comeback'] || EMPTY_WFILTER} onApply={v => setWidgetFilter('comeback', v)} /></div>
+              {comebackData.length > 0
+                ? <ReactApexChart type="bar" height={320} options={barOptions(comebackData,'Comeback & Bought Today per Branch','comeback',getComebackToday)} series={barSeries(comebackData,'Comeback & Bought')} />
+                : <NoData msg="No comeback & bought clients today" />}
+            </Snap>
+            <BigNum id="big-comeback" filterEl={<WidgetFilter options={filterOptions} label="Comeback & Bought" value={widgetFilters['comeback'] || EMPTY_WFILTER} onApply={v => setWidgetFilter('comeback', v)} />}
+              value={reports?.comebackToday?.count} label="Comeback & Bought Today" color="#a855f7"
+              onExpand={() => handleExpandSection('comeback')} />
+          </div>
+          <DrillDownPanel chartKey="comeback" />
         </div>
 
         {/* Full-page Detail Modal */}

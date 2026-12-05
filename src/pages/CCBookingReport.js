@@ -144,8 +144,9 @@ export default function CCBookingReport() {
     title: { text: title, style: { fontSize: '13px', fontWeight: 600, color: isDark ? '#e2e8f0' : '#1e293b' } },
     grid: { borderColor: isDark ? '#334155' : '#e2e8f0', strokeDashArray: 4 },
     tooltip: { theme: isDark ? 'dark' : 'light' },
-    xaxis: { labels: { style: { colors: isDark ? '#94a3b8' : '#64748b', fontSize: '11px' }, rotate: -40 } },
-    yaxis: { labels: { style: { colors: isDark ? '#94a3b8' : '#64748b', fontSize: '11px' } } },
+    xaxis: { labels: { style: { colors: isDark ? '#94a3b8' : '#64748b', fontSize: '11px' }, rotate: -40, trim: true } },
+    // Counts are whole bookings — never show 0.2 / 0.4 ticks on small numbers
+    yaxis: { min: 0, forceNiceScale: true, labels: { style: { colors: isDark ? '#94a3b8' : '#64748b', fontSize: '11px' }, formatter: v => (Number.isInteger(v) ? v : '') } },
   });
 
   const barSeries = (map, label = 'Count') => {
@@ -202,6 +203,7 @@ export default function CCBookingReport() {
     totalSchedulesToday, totalArrivalsToday, totalSchedulesTomorrow,
     paymentModesTomorrow, paymentModeRevenueTomorrow, totalSchedulesNext7, totalOTS,
     cancellationsToday = { byBranch: {}, total: 0 },
+    comebackToday = { byBranch: {}, total: 0, revenue: 0 },
     performance
   } = data;
 
@@ -213,6 +215,7 @@ export default function CCBookingReport() {
   const otsChart       = barSeries(totalOTS.byBranch,               'OTS');
   const cancelChart    = barSeries(cancellationsToday.byBranch,     'Cancellations');
   const cancelColors   = cancelChart.colors;
+  const comebackChart  = barSeries(comebackToday.byBranch,          'Comeback & Bought');
 
   const payModes = ['Cash', 'Debit', 'Credit'];
   const payModeLabels = ['Cash', 'Debit', 'Credit'];
@@ -244,7 +247,7 @@ export default function CCBookingReport() {
         colors: [isDark ? '#e2e8f0' : '#1e293b'] }, offsetY: -18 },
       colors,
       legend: { show: false },
-      xaxis: { ...base.xaxis, categories: cats },
+      xaxis: { ...base.xaxis, categories: cats, labels: { ...base.xaxis.labels, rotateAlways: cats.length > 6 } },
       states: { active: { filter: { type: 'darken', value: 0.7 } } },
     };
   };
@@ -384,6 +387,7 @@ export default function CCBookingReport() {
           <span className="sv-tag ta">{t.upcoming || 0} still upcoming</span>
           {' '}— same-day (OTS) vs advance: {t.ots || 0} vs {t.additional || 0}.
           {t.promoHunter > 0 ? <> {t.promoHunter} promo-hunter{t.promoHunter !== 1 ? 's' : ''} flagged.</> : null}
+          {t.comeback > 0 ? <> <span className="sv-tag tp">{t.comeback} comeback &amp; bought</span> — returning clients, counted separately (not in Overall/OTS).</> : null}
         </div>
 
         <div className="sv-sec"><h3>Per-branch breakdown</h3><div className="sv-line" /></div>
@@ -397,6 +401,8 @@ export default function CCBookingReport() {
                 <th className="gb gb-arr" colSpan={3}>Arrived</th>
                 <th className="sp"></th>
                 <th className="gb gb-nc" colSpan={4}>Not yet / not completed</th>
+                <th className="sp"></th>
+                <th className="gb gb-cb" colSpan={1}>Returning</th>
               </tr>
               <tr className="sv-cols">
                 <th className="bn">Branch</th>
@@ -405,6 +411,8 @@ export default function CCBookingReport() {
                 <th>&amp; Bought</th><th>Not<br/>Potential</th><th>In<br/>Treatment</th>
                 <th className="sp"></th>
                 <th>Cancelled</th><th>No<br/>Show</th><th>Promo<br/>Hunter</th><th>Upcoming</th>
+                <th className="sp"></th>
+                <th title="Returning clients who bought again — kept out of Overall / OTS / Additional">Comeback<br/>&amp; Bought</th>
               </tr>
             </thead>
             <tbody>
@@ -417,6 +425,8 @@ export default function CCBookingReport() {
                   {cell(d.arrivedBought, 'g1')}{cell(d.arrivedNotPotential, 'g2')}{cell(d.inTreatment, 'g3')}
                   <td className="sp"></td>
                   {cell(d.cancelled, 'r1')}{cell(d.noShow, 'r2')}{cell(d.promoHunter, 'r3')}{cell(d.upcoming, 'u')}
+                  <td className="sp"></td>
+                  {cell(d.comeback, 'cb')}
                 </tr>
               ))}
               <tr className="sv-tot">
@@ -427,6 +437,8 @@ export default function CCBookingReport() {
                 <td>{t.arrivedBought || 0}</td><td>{t.arrivedNotPotential || 0}</td><td>{t.inTreatment || 0}</td>
                 <td className="sp"></td>
                 <td>{t.cancelled || 0}</td><td>{t.noShow || 0}</td><td>{t.promoHunter || 0}</td><td>{t.upcoming || 0}</td>
+                <td className="sp"></td>
+                <td>{t.comeback || 0}</td>
               </tr>
             </tbody>
           </table>
@@ -453,7 +465,8 @@ export default function CCBookingReport() {
               <b>In Treatment</b> — arrived, currently being served.<br/>
               <b>Cancelled / No Show</b> — did not push through.<br/>
               <b>Promo Hunter</b> — repeat promo-only seeker (flagged).<br/>
-              <b>Upcoming</b> — appointment later today, not yet arrived.
+              <b>Upcoming</b> — appointment later today, not yet arrived.<br/>
+              <b>Comeback &amp; Bought</b> — returning client who bought again; shown separately, never counted in Overall / OTS.
             </div>
           </div>
         </div>
@@ -720,6 +733,34 @@ export default function CCBookingReport() {
             </Snap>
           </div>
           <DrillDownPanel chartKey="cancellations" />
+        </div>
+
+        {/* ── Row 8: Comeback & Bought (kept out of Overall / OTS) ─── */}
+        <div className="ccr-section">
+          <div className="ccr-row">
+            <Snap id="chart-comeback" className="ccr-chart-wrap">
+              <div className="wf-corner"><WidgetFilter options={filterOptions} label="Comeback & Bought" value={widgetFilters.comeback || EMPTY_WFILTER} onApply={v => setWidgetFilter('comeback', v)} /></div>
+              {comebackChart.categories.length > 0 ? (
+                <ReactApexChart
+                  type="bar" height={320}
+                  options={barOptions(comebackChart.categories, comebackChart.colors, 'Comeback & Bought Today per Branch', 'comeback', 'comeback-today')}
+                  series={comebackChart.series}
+                />
+              ) : (
+                <div className="ccr-empty-chart">
+                  <strong>Comeback &amp; Bought Today per Branch</strong>
+                  <span>No returning-client purchases scheduled today yet.</span>
+                </div>
+              )}
+            </Snap>
+            <Snap id="big-comeback" className="ccr-bignum-card ccr-ots-total">
+              <div className="wf-corner"><WidgetFilter options={filterOptions} label="Comeback & Bought" value={widgetFilters.comeback || EMPTY_WFILTER} onApply={v => setWidgetFilter('comeback', v)} /></div>
+              <div className="ccr-ots-label">Comeback &amp; Bought Today</div>
+              <div className="ccr-ots-num" style={{ color: '#a855f7' }}>{formatNum(comebackToday.total)}</div>
+              <div className="ccr-ots-sub">₱{Number(comebackToday.revenue || 0).toLocaleString()} · returning clients, not counted in Overall / OTS</div>
+            </Snap>
+          </div>
+          <DrillDownPanel chartKey="comeback" />
         </div>
 
         </>

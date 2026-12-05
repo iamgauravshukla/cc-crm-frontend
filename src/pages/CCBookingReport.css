@@ -604,3 +604,17 @@ tr.sv-rowclick:hover td.sp { background: transparent; }
 @media print {
   #ccr-print-area .sv-printonly { display: flex; }
 }
+
+/* ── Comeback & Bought (separate from Overall / OTS) ───────────────────── */
+.sv-grp .gb-cb { background: #a855f7; border-radius: 8px 8px 0 0; }
+.sv-table td.cb { background: rgba(168,85,247,.09); color: #a855f7; }
+.sv-tag.tp { background: rgba(168,85,247,.15); color: #a855f7; }
+.ccr-empty-chart {
+  display: flex; flex-direction: column; gap: 6px; padding: 8px 6px 30px;
+  min-height: 300px; color: var(--text-secondary); font-size: 13px;
+}
+.ccr-empty-chart strong { color: var(--text-primary); font-size: 13px; margin-bottom: auto; }
+.ccr-empty-chart span { margin: auto; text-align: center; }
+@media print {
+  #ccr-print-area .sv-grp .gb-cb { background: #a855f7 !important; }
+}
