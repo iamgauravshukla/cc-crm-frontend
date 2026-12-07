@@ -37,7 +37,7 @@ const ACI_COMPONENTS = [
   ['chatQa', 'Chat QA', v => v != null ? `${v}/100` : '—'],
   ['conversion', 'Chat→Booking', v => v != null ? `${v}%` : '—'],
   ['showRate', 'Show rate', v => v != null ? `${v}%` : '—'],
-  ['revenue', '₱/arrival', v => v != null ? `₱${Number(v).toLocaleString()}` : '—'],
+  ['revenue', '₱/arrival', v => v != null ? `₱${Number(v).toLocaleString('en-PH')}` : '—'],
   ['responsiveness', 'Response', v => v != null ? fmtSec(v) : '—'],
   ['discipline', 'Discipline', v => v != null ? `${v}% lost` : '—'],
 ];
@@ -654,7 +654,7 @@ export default function ChatQA() {
                                 ? <span className={`cqa-pill score-${w.responseRate >= 80 ? 'great' : w.responseRate >= 60 ? 'ok' : w.responseRate >= 40 ? 'weak' : 'bad'}`}>{w.responseRate}%</span>
                                 : '—'}
                             </td>
-                            <td>{w.messagesSent != null ? w.messagesSent.toLocaleString() : '—'}</td>
+                            <td>{w.messagesSent != null ? w.messagesSent.toLocaleString('en-PH') : '—'}</td>
                             <td>{fmtSec(w.avgResponseSec)}</td>
                           </tr>
                         ))}
@@ -762,7 +762,7 @@ export default function ChatQA() {
                             <td>{r.agentFilter || 'All'}</td>
                             <td><span className={`cqa-pill run-${r.status.toLowerCase()}`}>{r.status}</span></td>
                             <td>{r.convsAnalyzed}{r.convsReused > 0 ? ` +${r.convsReused} reused` : ''}{r.convsFailed > 0 ? ` (+${r.convsFailed} failed)` : ''}</td>
-                            <td>{(r.tokensIn + r.tokensOut).toLocaleString()}</td>
+                            <td>{(r.tokensIn + r.tokensOut).toLocaleString('en-PH')}</td>
                             <td>{r.createdByName || '—'}</td>
                             <td style={{ whiteSpace: 'nowrap' }}>{fmtWhen(r.createdAt)}</td>
                             <td>
@@ -887,7 +887,7 @@ export default function ChatQA() {
                             <strong>{a.agentKey}</strong>
                             <span>
                               {a.convs > 0 ? `${a.convs} chats` : 'no chats'}
-                              {a.bookings ? ` · ${a.bookings.created} bookings · ₱${Math.round(a.bookings.revenue).toLocaleString()}` : ''}
+                              {a.bookings ? ` · ${a.bookings.created} bookings · ₱${Math.round(a.bookings.revenue).toLocaleString('en-PH')}` : ''}
                               {a.pancakeNames.length > 0 && a.crmAgent && a.pancakeNames[0] !== a.crmAgent ? ` · ${a.pancakeNames.join(', ')}` : ''}
                             </span>
                           </span>
@@ -983,9 +983,9 @@ export default function ChatQA() {
                               'Cancelled ÷ appointments in the period'],
                             ['Conversion (bought / arrived)', m.conversionRate != null ? `${m.conversionRate}%` : '—', scStatus('conversionRate', m.conversionRate),
                               'Arrived & bought + Comeback & bought ÷ arrived'],
-                            ['Revenue (₱)', `₱${(m.revenue || 0).toLocaleString()}`, ['—', 'na'],
+                            ['Revenue (₱)', `₱${(m.revenue || 0).toLocaleString('en-PH')}`, ['—', 'na'],
                               'Total price of Arrived & bought + Comeback & bought + Arrived not potential, by appointment date — the exact same formula as the Sales Report page'],
-                            ['Revenue / arrival (₱)', m.revenuePerArrival != null ? `₱${m.revenuePerArrival.toLocaleString()}` : '—', ['—', 'na'],
+                            ['Revenue / arrival (₱)', m.revenuePerArrival != null ? `₱${m.revenuePerArrival.toLocaleString('en-PH')}` : '—', ['—', 'na'],
                               'Revenue ÷ arrived customers'],
                           ];
                           return rows.map(([label, value, [stLabel, stCls], tip]) => (
@@ -1137,7 +1137,7 @@ export default function ChatQA() {
                       {detail.linkedBookings.map((b, i) => (
                         <li key={i}>
                           <b>{b.status || 'Booked'}</b> · {b.branch} · {b.treatment || '—'}
-                          {b.totalPrice > 0 ? ` · ₱${b.totalPrice.toLocaleString()}` : ''}
+                          {b.totalPrice > 0 ? ` · ₱${b.totalPrice.toLocaleString('en-PH')}` : ''}
                           <span className="cqa-muted"> (booked {String(b.bookingDate || '').slice(0, 10)}{b.agent ? ` by ${b.agent}` : ''})</span>
                         </li>
                       ))}

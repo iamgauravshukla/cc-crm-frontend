@@ -6,6 +6,7 @@ import Loader from '../components/Loader';
 import QuickFilterBar from '../components/QuickFilterBar';
 import { useTheme } from '../context/ThemeContext';
 import { FiTrendingUp, FiDollarSign, FiUsers, FiAward, FiPercent, FiTarget, FiBarChart2, FiX, FiMaximize2 } from 'react-icons/fi';
+import { pesoShort } from '../utils/format';
 
 // Status → colour, mirroring the Monday per-agent charts.
 const STATUS_COLORS = {
@@ -210,7 +211,7 @@ function AgentPerformance() {
         opposite: true,
         title: { text: 'Revenue (₱)', style: { color: '#10B981', fontWeight: 600, fontSize: '12px' } },
         labels: {
-          formatter: (v) => v >= 1000 ? '₱' + (v / 1000).toFixed(0) + 'k' : '₱' + v,
+          formatter: pesoShort,
           style: { colors: axisLabel },
         },
         min: 0,
@@ -220,7 +221,7 @@ function AgentPerformance() {
       shared: true,
       intersect: false,
       theme: isDarkMode ? 'dark' : 'light',
-      y: { formatter: (val, opts) => opts.seriesIndex === 1 ? '₱' + val.toLocaleString() : val + ' bookings' },
+      y: { formatter: (val, opts) => opts.seriesIndex === 1 ? '₱' + val.toLocaleString('en-PH') : val + ' bookings' },
     },
     legend: {
       position: 'top',
@@ -380,7 +381,7 @@ function AgentPerformance() {
               {performanceData && (
                 <div className="ap-summary-pills">
                   <span className="ap-pill ap-pill-blue"><FiUsers size={13}/> {performanceData.summary.totalAgents} Agents</span>
-                  <span className="ap-pill ap-pill-green"><FiDollarSign size={13}/> ₱{performanceData.summary.totalRevenue.toLocaleString()}</span>
+                  <span className="ap-pill ap-pill-green"><FiDollarSign size={13}/> ₱{performanceData.summary.totalRevenue.toLocaleString('en-PH')}</span>
                   <span className="ap-pill ap-pill-purple"><FiPercent size={13}/> {performanceData.summary.avgConversion.toFixed(1)}% Avg Conv.</span>
                 </div>
               )}
@@ -426,7 +427,7 @@ function AgentPerformance() {
                   </div>
                   <div className="stat-content">
                     <p className="stat-label">Total Revenue</p>
-                    <h2 className="stat-value">₱{performanceData.summary.totalRevenue.toLocaleString()}</h2>
+                    <h2 className="stat-value">₱{performanceData.summary.totalRevenue.toLocaleString('en-PH')}</h2>
                   </div>
                 </div>
 
@@ -457,7 +458,7 @@ function AgentPerformance() {
                             <div className="ap-podium-name">{agent.name}</div>
                             <div className="ap-podium-stats">
                               <div className="ap-podium-stat">
-                                <span className="ap-podium-val">₱{agent.revenue.toLocaleString()}</span>
+                                <span className="ap-podium-val">₱{agent.revenue.toLocaleString('en-PH')}</span>
                                 <span className="ap-podium-lbl">Revenue</span>
                               </div>
                               <div className="ap-podium-stat">
@@ -536,7 +537,7 @@ function AgentPerformance() {
                     <div className="ap-chart-header-badge">
                       <span className="ap-chb-label">Top Earner</span>
                       <span className="ap-chb-name">{topRevAgent.name}</span>
-                      <span className="ap-chb-val">₱{topRevAgent.revenue.toLocaleString()}</span>
+                      <span className="ap-chb-val">₱{topRevAgent.revenue.toLocaleString('en-PH')}</span>
                     </div>
                   )}
                 </div>
@@ -646,8 +647,8 @@ function AgentPerformance() {
                           <td><strong>{index + 1}</strong></td>
                           <td><strong>{agent.name}</strong></td>
                           <td>{agent.bookings}</td>
-                          <td><strong>₱{agent.revenue.toLocaleString()}</strong></td>
-                          <td>₱{agent.avgBookingValue.toLocaleString()}</td>
+                          <td><strong>₱{agent.revenue.toLocaleString('en-PH')}</strong></td>
+                          <td>₱{agent.avgBookingValue.toLocaleString('en-PH')}</td>
                           <td>
                             <span className={`conversion-badge ${agent.conversionRate >= 50 ? 'high' : agent.conversionRate >= 30 ? 'medium' : 'low'}`}>
                               {(agent.conversionRate ?? 0).toFixed(1)}%
@@ -693,7 +694,7 @@ function AgentPerformance() {
                               </div>
                               <div className="stat-mini">
                                 <span className="label">Revenue</span>
-                                <span className="value">₱{agent.revenue.toLocaleString()}</span>
+                                <span className="value">₱{agent.revenue.toLocaleString('en-PH')}</span>
                               </div>
                             </div>
                           </div>
@@ -789,7 +790,7 @@ function AgentPerformance() {
                   <div className="ap-am-stat"><span className="ap-am-label">Arrivals</span><span className="ap-am-value" style={{ color: '#10B981' }}>{modalAgent.arrivals}</span></div>
                   <div className="ap-am-stat"><span className="ap-am-label">Conversion</span><span className="ap-am-value">{(modalAgent.conversionRate ?? 0).toFixed(1)}%</span></div>
                   <div className="ap-am-stat"><span className="ap-am-label">Arrival Rate</span><span className="ap-am-value">{(modalAgent.arrivalRate ?? 0).toFixed(1)}%</span></div>
-                  <div className="ap-am-stat"><span className="ap-am-label">Revenue</span><span className="ap-am-value">₱{Number(modalAgent.revenue || 0).toLocaleString()}</span></div>
+                  <div className="ap-am-stat"><span className="ap-am-label">Revenue</span><span className="ap-am-value">₱{Number(modalAgent.revenue || 0).toLocaleString('en-PH')}</span></div>
                 </div>
                 {total > 0 ? (
                   <>
@@ -841,7 +842,7 @@ function AgentPerformance() {
                                     <td style={{ whiteSpace: 'nowrap' }}>{b.date}{b.time ? ` · ${b.time}` : ''}</td>
                                     <td>{b.branch}</td>
                                     <td>{b.treatment}</td>
-                                    <td>₱{Number(b.totalPrice || 0).toLocaleString()}</td>
+                                    <td>₱{Number(b.totalPrice || 0).toLocaleString('en-PH')}</td>
                                   </tr>
                                 ))}
                               </tbody>

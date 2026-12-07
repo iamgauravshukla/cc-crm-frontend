@@ -165,15 +165,15 @@ export default function ImportData() {
               </div>
               <div className="import-result-stats">
                 <div className="import-stat total">
-                  <span className="import-stat-value">{result.total?.toLocaleString()}</span>
+                  <span className="import-stat-value">{result.total?.toLocaleString('en-PH')}</span>
                   <span className="import-stat-label">Total rows</span>
                 </div>
                 <div className="import-stat inserted">
-                  <span className="import-stat-value">{result.inserted?.toLocaleString()}</span>
+                  <span className="import-stat-value">{result.inserted?.toLocaleString('en-PH')}</span>
                   <span className="import-stat-label">Inserted</span>
                 </div>
                 <div className="import-stat skipped">
-                  <span className="import-stat-value">{result.skipped?.toLocaleString()}</span>
+                  <span className="import-stat-value">{result.skipped?.toLocaleString('en-PH')}</span>
                   <span className="import-stat-label">Skipped (duplicates)</span>
                 </div>
                 {result.errors > 0 && (

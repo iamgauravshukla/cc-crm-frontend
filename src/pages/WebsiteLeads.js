@@ -223,7 +223,7 @@ function WebsiteLeads() {
 
             {lastRefresh && (
               <div className="leads-refresh-time">
-                Updated {lastRefresh.toLocaleTimeString()}
+                Updated {lastRefresh.toLocaleTimeString('en-PH')}
               </div>
             )}
           </div>

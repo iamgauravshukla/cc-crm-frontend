@@ -193,7 +193,7 @@ const DailyReports = () => {
     <Snap id={id} className="dr-bignum">
       {filterEl && <div className="wf-corner">{filterEl}</div>}
       <div className="dr-bignum-label">{label}</div>
-      <div className="dr-bignum-value" style={{ color }}>{Number(value||0).toLocaleString()}</div>
+      <div className="dr-bignum-value" style={{ color }}>{Number(value||0).toLocaleString('en-PH')}</div>
       {onExpand && (
         <button className="dr-expand-btn" onClick={e => { e.stopPropagation(); onExpand(); }} title="View all bookings">
           <FiMaximize2 size={15} />
@@ -246,7 +246,7 @@ const DailyReports = () => {
                         {b.email && <a href={`mailto:${b.email}`} title={b.email}><FiMail size={13}/></a>}
                       </div>
                     </td>
-                    <td>₱{Number(b.totalPrice||0).toLocaleString()}</td>
+                    <td>₱{Number(b.totalPrice||0).toLocaleString('en-PH')}</td>
                     <td>{b.agent}</td>
                   </tr>
                 ))}
@@ -297,7 +297,7 @@ const DailyReports = () => {
             </p>
           </div>
           <div className="header-right">
-            <span className="refresh-label">Updated {refreshAt.toLocaleTimeString()}</span>
+            <span className="refresh-label">Updated {refreshAt.toLocaleTimeString('en-PH')}</span>
             <SavedViewsMenu page="daily-reports" filters={widgetFilters} onLoad={(f) => setWidgetFilters(f || {})} />
             <button className={`btn-icon-primary${snapshotMode ? ' active' : ''}`}
               onClick={() => { setSnapshotMode(s => !s); setSelectedCards(new Set()); }} title="Snapshot mode">
@@ -322,7 +322,7 @@ const DailyReports = () => {
               <div className="dr-kpi-item">
                 <div className="dr-kpi-label">Today's Revenue</div>
                 <div className="dr-kpi-value" style={{ color: '#10b981' }}>
-                  ₱{Number(reports.boughtToday?.revenue || 0).toLocaleString()}
+                  ₱{Number(reports.boughtToday?.revenue || 0).toLocaleString('en-PH')}
                 </div>
                 <div className="dr-kpi-sub">{reports.boughtToday?.count || 0} sales
                   {(reports.boughtToday?.comebackCount || 0) > 0 && ` · ${reports.boughtToday.comebackCount} comeback`}
@@ -528,7 +528,7 @@ const DailyReports = () => {
                             </div>
                           </td>
                           <td><span className={`status-badge status-${(b.status||'').toLowerCase().replace(/\s+/g,'-')}`}>{b.status}</span></td>
-                          <td><strong>₱{Number(b.totalPrice||0).toLocaleString()}</strong></td>
+                          <td><strong>₱{Number(b.totalPrice||0).toLocaleString('en-PH')}</strong></td>
                           <td>{b.agent}</td>
                         </tr>
                       ))}

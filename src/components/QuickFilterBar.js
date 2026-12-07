@@ -161,7 +161,7 @@ export default function QuickFilterBar({
 
         {resultCount != null && (
           <span className="qf-result-count">
-            Showing {Number(resultCount).toLocaleString()} {resultLabel}
+            Showing {Number(resultCount).toLocaleString('en-PH')} {resultLabel}
           </span>
         )}
 

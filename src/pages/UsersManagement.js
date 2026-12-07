@@ -54,7 +54,7 @@ function UsersManagement() {
   const formatDate = (dateString) => {
     if (!dateString) return 'Never';
     const date = new Date(dateString);
-    return date.toLocaleString('en-US', {
+    return date.toLocaleString('en-PH', {
       year: 'numeric',
       month: 'short',
       day: 'numeric',

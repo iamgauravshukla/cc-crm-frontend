@@ -9,16 +9,9 @@ import QuickFilterBar from '../components/QuickFilterBar';
 import { useConfig } from '../hooks/useConfig';
 import { branchColor } from '../utils/branchColors';
 import './SalesReport.css';
+import { peso, pesoShort } from '../utils/format';
 
-// Compact peso for axis/data labels — full values stay in tooltips.
-// "₱1.2M" / "₱45k" / "₱950" instead of "₱1,234,567" strings that overlap.
-const pesoShort = (v) => {
-  const n = Number(v) || 0;
-  if (Math.abs(n) >= 1e6) return `₱${(n / 1e6).toFixed(1).replace(/\.0$/, '')}M`;
-  if (Math.abs(n) >= 1e3) return `₱${(n / 1e3).toFixed(0)}k`;
-  return `₱${n.toLocaleString()}`;
-};
-const pesoFull = (v) => `₱${Number(v || 0).toLocaleString()}`;
+const pesoFull = (v) => peso(v);
 
 const initDefaultDateRange = () => {
   const now = new Date();
@@ -720,7 +713,7 @@ const SalesReport = () => {
           <div className="overall-sales-hero">
             <div className="overall-sales-hero-left">
               <span className="overall-sales-label">Overall Sales</span>
-              <div className="overall-sales-amount">₱{rangeSales.overall.toLocaleString()}</div>
+              <div className="overall-sales-amount">₱{rangeSales.overall.toLocaleString('en-PH')}</div>
               <div className="overall-sales-meta">
                 {selectedBranch === 'all' ? 'All Branches' : selectedBranch}
                 &nbsp;·&nbsp;{rangeDisplay}
@@ -728,12 +721,12 @@ const SalesReport = () => {
             </div>
             <div className="overall-sales-hero-right">
               <div className="overall-sales-stat">
-                <span className="overall-sales-stat-value">{getTotalBookings().toLocaleString()}</span>
+                <span className="overall-sales-stat-value">{getTotalBookings().toLocaleString('en-PH')}</span>
                 <span className="overall-sales-stat-label">Total Bookings</span>
               </div>
               <div className="overall-sales-divider" />
               <div className="overall-sales-stat">
-                <span className="overall-sales-stat-value">₱{getAverageSaleValue().toLocaleString()}</span>
+                <span className="overall-sales-stat-value">₱{getAverageSaleValue().toLocaleString('en-PH')}</span>
                 <span className="overall-sales-stat-label">Avg Sale Value</span>
               </div>
               <div className="overall-sales-divider" />
@@ -764,7 +757,7 @@ const SalesReport = () => {
               </div>
               <div className="card-content">
                 <h3>Current Range</h3>
-                <p className="amount">₱{rangeSales.overall.toLocaleString()}</p>
+                <p className="amount">₱{rangeSales.overall.toLocaleString('en-PH')}</p>
                 <div className="card-footer">
                   <div className={`growth-indicator ${rangeSales.overall >= previousRangeSales.overall ? 'positive' : 'negative'}`}>
                     {rangeSales.overall >= previousRangeSales.overall ? <FiArrowUp /> : <FiArrowDown />}
@@ -791,7 +784,7 @@ const SalesReport = () => {
               </div>
               <div className="card-content">
                 <h3>Previous Range</h3>
-                <p className="amount">₱{previousRangeSales.overall.toLocaleString()}</p>
+                <p className="amount">₱{previousRangeSales.overall.toLocaleString('en-PH')}</p>
                 <span className="card-label">Previous range total</span>
               </div>
             </div>
@@ -813,7 +806,7 @@ const SalesReport = () => {
               </div>
               <div className="card-content">
                 <h3>Avg Sale Value</h3>
-                <p className="amount">₱{getAverageSaleValue().toLocaleString()}</p>
+                <p className="amount">₱{getAverageSaleValue().toLocaleString('en-PH')}</p>
                 <span className="card-label">Range average per booking</span>
               </div>
             </div>
@@ -829,7 +822,7 @@ const SalesReport = () => {
               </div>
               <div className="metric-content">
                 <span className="metric-label">Total Bookings</span>
-                <p className="metric-value">{getTotalBookings().toLocaleString()}</p>
+                <p className="metric-value">{getTotalBookings().toLocaleString('en-PH')}</p>
               </div>
               {renderInfoTooltip(
                 'total-bookings',
@@ -883,7 +876,7 @@ const SalesReport = () => {
                     <div className="branch-rank">#{index + 1}</div>
                     <div className="branch-info">
                       <h4>{branch.branch}</h4>
-                      <p className="branch-sales">₱{branch.sales.toLocaleString()}</p>
+                      <p className="branch-sales">₱{branch.sales.toLocaleString('en-PH')}</p>
                       <p className="branch-arrival-rate">
                         Arrival rate: {(arrivalRateMap[branch.branch]?.arrivalRate || 0).toFixed(2)}%
                       </p>
@@ -932,7 +925,7 @@ const SalesReport = () => {
                       {!salesDrill.loading && (
                         <span className="dr-drilldown-count">
                           {salesDrill.bookings.length} booking{salesDrill.bookings.length !== 1 ? 's' : ''} ·
-                          {' '}₱{salesDrill.bookings.reduce((s, b) => s + (b.totalPrice || 0), 0).toLocaleString()}
+                          {' '}₱{salesDrill.bookings.reduce((s, b) => s + (b.totalPrice || 0), 0).toLocaleString('en-PH')}
                         </span>
                       )}
                     </div>
@@ -960,7 +953,7 @@ const SalesReport = () => {
                               <td style={{ whiteSpace: 'nowrap' }}>{b.date}{b.time ? ` · ${b.time}` : ''}</td>
                               <td>{b.treatment}</td>
                               <td><span className={`status-badge status-${(b.status || '').toLowerCase().replace(/\s+/g, '-')}`}>{b.status}</span></td>
-                              <td>₱{Number(b.totalPrice || 0).toLocaleString()}</td>
+                              <td>₱{Number(b.totalPrice || 0).toLocaleString('en-PH')}</td>
                               <td>{b.paymentMode}</td>
                               <td>{b.agent}</td>
                             </tr>
@@ -983,11 +976,11 @@ const SalesReport = () => {
                 <div className="half-summary">
                   <div className="half-item first">
                     <span className="label">First Half Total:</span>
-                    <span className="value">₱{rangeFirstHalfSales.overall.toLocaleString()}</span>
+                    <span className="value">₱{rangeFirstHalfSales.overall.toLocaleString('en-PH')}</span>
                   </div>
                   <div className="half-item second">
                     <span className="label">Second Half Total:</span>
-                    <span className="value">₱{rangeSecondHalfSales.overall.toLocaleString()}</span>
+                    <span className="value">₱{rangeSecondHalfSales.overall.toLocaleString('en-PH')}</span>
                   </div>
                 </div>
                 <ReactApexChart

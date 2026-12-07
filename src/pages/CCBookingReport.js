@@ -13,7 +13,7 @@ import { useFilterOptions } from '../hooks/useFilterOptions';
 import { branchColor } from '../utils/branchColors';
 import './CCBookingReport.css';
 
-const formatNum = (n) => Number(n || 0).toLocaleString();
+const formatNum = (n) => Number(n || 0).toLocaleString('en-PH');
 
 export default function CCBookingReport() {
   const [data, setData]         = useState(null);
@@ -304,7 +304,7 @@ export default function CCBookingReport() {
             <span>Age {b.age ?? '—'} · Agent {b.agent || '—'}</span>
           </div>
           <div className="dd-card-foot">
-            <b>₱{Number(b.totalPrice||0).toLocaleString()}</b>
+            <b>₱{Number(b.totalPrice||0).toLocaleString('en-PH')}</b>
             <span className="contact-info">
               {b.phone && <a href={`tel:${b.phone}`} title={b.phone}><FiPhone size={14}/></a>}
               {b.email && <a href={`mailto:${b.email}`} title={b.email}><FiMail size={14}/></a>}
@@ -337,7 +337,7 @@ export default function CCBookingReport() {
                   {b.email && <a href={`mailto:${b.email}`} title={b.email}><FiMail size={13}/></a>}
                 </div>
               </td>
-              <td>₱{Number(b.totalPrice||0).toLocaleString()}</td>
+              <td>₱{Number(b.totalPrice||0).toLocaleString('en-PH')}</td>
               <td>{b.agent}</td>
             </tr>
           ))}
@@ -491,7 +491,7 @@ export default function CCBookingReport() {
             <p className="ccr-subtitle">Live booking overview — {new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Asia/Manila' })}</p>
           </div>
           <div className="ccr-header-actions">
-            <span className="ccr-refresh-label">Updated {refreshAt.toLocaleTimeString()}</span>
+            <span className="ccr-refresh-label">Updated {refreshAt.toLocaleTimeString('en-PH')}</span>
             <div className="ccr-viewtoggle" role="group" aria-label="Report view">
               <button className={view === 'simple' ? 'on' : ''} onClick={() => switchView('simple')}><FiList size={14} /> Simple</button>
               <button className={view === 'charts' ? 'on' : ''} onClick={() => switchView('charts')}><FiBarChart2 size={14} /> Charts</button>
@@ -550,7 +550,7 @@ export default function CCBookingReport() {
             <div className="ccr-perf-item">
               <div className="ccr-perf-label">Bought Today</div>
               <div className="ccr-perf-value" style={{ color: '#3b82f6' }}>{formatNum(performance.boughtToday.count)}</div>
-              <div className="ccr-perf-sub">₱{Number(performance.boughtToday.revenue).toLocaleString()}</div>
+              <div className="ccr-perf-sub">₱{Number(performance.boughtToday.revenue).toLocaleString('en-PH')}</div>
             </div>
             <div className="ccr-perf-item">
               <div className="ccr-perf-label">Promo Hunters</div>
@@ -562,7 +562,7 @@ export default function CCBookingReport() {
             <div className="ccr-perf-item">
               <div className="ccr-perf-label">Tomorrow Pipeline</div>
               <div className="ccr-perf-value" style={{ color: '#8b5cf6' }}>{formatNum(totalSchedulesTomorrow.total)}</div>
-              <div className="ccr-perf-sub">₱{Number(totalSchedulesTomorrow.potentialRevenue || 0).toLocaleString()} potential</div>
+              <div className="ccr-perf-sub">₱{Number(totalSchedulesTomorrow.potentialRevenue || 0).toLocaleString('en-PH')} potential</div>
             </div>
           </div>
         )}
@@ -757,7 +757,7 @@ export default function CCBookingReport() {
               <div className="wf-corner"><WidgetFilter options={filterOptions} label="Comeback & Bought" value={widgetFilters.comeback || EMPTY_WFILTER} onApply={v => setWidgetFilter('comeback', v)} /></div>
               <div className="ccr-ots-label">Comeback &amp; Bought Today</div>
               <div className="ccr-ots-num" style={{ color: '#a855f7' }}>{formatNum(comebackToday.total)}</div>
-              <div className="ccr-ots-sub">₱{Number(comebackToday.revenue || 0).toLocaleString()} · returning clients, not counted in Overall / OTS</div>
+              <div className="ccr-ots-sub">₱{Number(comebackToday.revenue || 0).toLocaleString('en-PH')} · returning clients, not counted in Overall / OTS</div>
             </Snap>
           </div>
           <DrillDownPanel chartKey="comeback" />

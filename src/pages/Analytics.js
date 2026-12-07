@@ -9,6 +9,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useConfig } from '../hooks/useConfig';
 import { FiTrendingUp, FiDollarSign, FiBarChart2, FiUsers, FiRepeat, FiHome, FiPackage, FiCreditCard, FiUserCheck, FiPieChart, FiCalendar, FiTarget, FiAward, FiActivity, FiFilter } from 'react-icons/fi';
 import './Analytics.css';
+import { pesoShort } from '../utils/format';
 
 function Analytics() {
   const navigate = useNavigate();
@@ -228,7 +229,7 @@ function Analytics() {
             <div className="stat-icon blue"><FiTrendingUp size={24} /></div>
             <div className="stat-content">
               <p className="stat-label">Total Bookings</p>
-              <h3>{overview.totalBookings.toLocaleString()}</h3>
+              <h3>{overview.totalBookings.toLocaleString('en-PH')}</h3>
               {bookingsDelta !== null && <span className={`kpi-delta ${bookingsDelta >= 0 ? 'delta-up' : 'delta-down'}`}>{bookingsDelta >= 0 ? '▲' : '▼'} {Math.abs(bookingsDelta)}% vs prev</span>}
             </div>
           </div>
@@ -236,7 +237,7 @@ function Analytics() {
             <div className="stat-icon green"><FiDollarSign size={24} /></div>
             <div className="stat-content">
               <p className="stat-label">Total Revenue</p>
-              <h3>₱{Number(overview.totalRevenue).toLocaleString()}</h3>
+              <h3>₱{Number(overview.totalRevenue).toLocaleString('en-PH')}</h3>
               {revenueDelta !== null && <span className={`kpi-delta ${revenueDelta >= 0 ? 'delta-up' : 'delta-down'}`}>{revenueDelta >= 0 ? '▲' : '▼'} {Math.abs(revenueDelta)}% vs prev</span>}
             </div>
           </div>
@@ -244,7 +245,7 @@ function Analytics() {
             <div className="stat-icon purple"><FiBarChart2 size={24} /></div>
             <div className="stat-content">
               <p className="stat-label">Avg Booking Value</p>
-              <h3>₱{Number(overview.avgBookingValue).toLocaleString()}</h3>
+              <h3>₱{Number(overview.avgBookingValue).toLocaleString('en-PH')}</h3>
               {abvDelta !== null && <span className={`kpi-delta ${abvDelta >= 0 ? 'delta-up' : 'delta-down'}`}>{abvDelta >= 0 ? '▲' : '▼'} {Math.abs(abvDelta)}% vs prev</span>}
             </div>
           </div>
@@ -252,7 +253,7 @@ function Analytics() {
             <div className="stat-icon orange"><FiUsers size={24} /></div>
             <div className="stat-content">
               <p className="stat-label">Unique Customers</p>
-              <h3>{overview.uniqueCustomers.toLocaleString()}</h3>
+              <h3>{overview.uniqueCustomers.toLocaleString('en-PH')}</h3>
             </div>
           </div>
           <div className="stat-card">
@@ -278,14 +279,14 @@ function Analytics() {
                     colors: ['#1e40af', '#7c3aed', '#10b981'],
                     dataLabels: {
                       enabled: true,
-                      formatter: (val) => `${(val ?? 0).toLocaleString()} (${funnelData.totalBookings > 0 ? ((val ?? 0) / funnelData.totalBookings * 100).toFixed(1) : 0}%)`,
+                      formatter: (val) => `${(val ?? 0).toLocaleString('en-PH')} (${funnelData.totalBookings > 0 ? ((val ?? 0) / funnelData.totalBookings * 100).toFixed(1) : 0}%)`,
                       style: { fontSize: '12px', fontWeight: 700, colors: ['#fff'] }
                     },
                     xaxis: { categories: ['Total Bookings', 'Arrived at Clinic', 'Purchased'], labels: { show: false } },
                     yaxis: { labels: { style: { colors: isDarkMode ? '#cbd5e1' : '#64748b', fontSize: '13px', fontWeight: 600 } } },
                     legend: { show: false },
                     grid: { show: false },
-                    tooltip: { y: { formatter: (val) => `${val.toLocaleString()} bookings` } }
+                    tooltip: { y: { formatter: (val) => `${val.toLocaleString('en-PH')} bookings` } }
                   }}
                   series={[{ name: 'Bookings', data: [funnelData.totalBookings, funnelData.arrived, funnelData.bought] }]}
                   type="bar"
@@ -295,27 +296,27 @@ function Analytics() {
               <div className="funnel-stats">
                 <div className="funnel-stat-row">
                   <span className="fsr-label">Total in period</span>
-                  <span className="fsr-val blue">{funnelData.totalBookings.toLocaleString()}</span>
+                  <span className="fsr-val blue">{funnelData.totalBookings.toLocaleString('en-PH')}</span>
                 </div>
                 <div className="funnel-stat-row">
                   <span className="fsr-label">Scheduled (pending)</span>
-                  <span className="fsr-val">{funnelData.scheduled.toLocaleString()}</span>
+                  <span className="fsr-val">{funnelData.scheduled.toLocaleString('en-PH')}</span>
                 </div>
                 <div className="funnel-stat-row">
                   <span className="fsr-label">Arrived at clinic</span>
-                  <span className="fsr-val purple">{funnelData.arrived.toLocaleString()} <small>({funnelData.totalBookings > 0 ? (funnelData.arrived / funnelData.totalBookings * 100).toFixed(1) : 0}%)</small></span>
+                  <span className="fsr-val purple">{funnelData.arrived.toLocaleString('en-PH')} <small>({funnelData.totalBookings > 0 ? (funnelData.arrived / funnelData.totalBookings * 100).toFixed(1) : 0}%)</small></span>
                 </div>
                 <div className="funnel-stat-row">
                   <span className="fsr-label">Converted (bought)</span>
-                  <span className="fsr-val green">{funnelData.bought.toLocaleString()} <small>({funnelData.arrived > 0 ? (funnelData.bought / funnelData.arrived * 100).toFixed(1) : 0}% of arrived)</small></span>
+                  <span className="fsr-val green">{funnelData.bought.toLocaleString('en-PH')} <small>({funnelData.arrived > 0 ? (funnelData.bought / funnelData.arrived * 100).toFixed(1) : 0}% of arrived)</small></span>
                 </div>
                 <div className="funnel-stat-row">
                   <span className="fsr-label">Cancelled</span>
-                  <span className="fsr-val red">{funnelData.cancelled.toLocaleString()}</span>
+                  <span className="fsr-val red">{funnelData.cancelled.toLocaleString('en-PH')}</span>
                 </div>
                 <div className="funnel-stat-row">
                   <span className="fsr-label">Promo Hunters</span>
-                  <span className="fsr-val orange">{funnelData.promoHunters.toLocaleString()}</span>
+                  <span className="fsr-val orange">{funnelData.promoHunters.toLocaleString('en-PH')}</span>
                 </div>
               </div>
             </div>
@@ -353,7 +354,7 @@ function Analytics() {
                       title: { text: 'Revenue (₱)', style: { color: isDarkMode ? '#cbd5e1' : '#64748b' } }, 
                       seriesName: 'Revenue',
                       labels: { 
-                        formatter: (val) => `₱${(val/1000).toFixed(0)}k`,
+                        formatter: pesoShort,
                         style: { colors: isDarkMode ? '#cbd5e1' : '#64748b' } 
                       }
                     }
@@ -438,9 +439,9 @@ function Analytics() {
                   xaxis: { 
                     categories: treatmentAnalysis.slice(0, 10).map(t => t.name),
                     title: { text: 'Revenue (₱)', style: { color: isDarkMode ? '#cbd5e1' : '#64748b' } },
-                    labels: { formatter: (val) => `₱${Number(val).toLocaleString()}`, style: { colors: isDarkMode ? '#cbd5e1' : '#64748b' } }
+                    labels: { formatter: (val) => `₱${Number(val).toLocaleString('en-PH')}`, style: { colors: isDarkMode ? '#cbd5e1' : '#64748b' } }
                   },
-                  tooltip: { y: { formatter: (val) => `₱${Number(val).toLocaleString()}` } },
+                  tooltip: { y: { formatter: (val) => `₱${Number(val).toLocaleString('en-PH')}` } },
                   dataLabels: { enabled: false },
                   grid: { strokeDashArray: 4, borderColor: isDarkMode ? '#334155' : '#e5e7eb' }
                 }}
@@ -470,8 +471,8 @@ function Analytics() {
                     formatter: (val) => `${val.toFixed(1)}%`,
                     style: { colors: ['#fff'] }
                   },
-                  tooltip: { y: { formatter: (val) => `₱${Number(val).toLocaleString()}` } },
-                  plotOptions: { pie: { donut: { size: '60%', labels: { show: true, total: { show: true, label: 'Total', formatter: () => `₱${revenueAnalysis.byPaymentMode.reduce((s, p) => s + p.revenue, 0).toLocaleString()}` } } } } }
+                  tooltip: { y: { formatter: (val) => `₱${Number(val).toLocaleString('en-PH')}` } },
+                  plotOptions: { pie: { donut: { size: '60%', labels: { show: true, total: { show: true, label: 'Total', formatter: () => `₱${revenueAnalysis.byPaymentMode.reduce((s, p) => s + p.revenue, 0).toLocaleString('en-PH')}` } } } } }
                 }}
                 series={revenueAnalysis.byPaymentMode.map(p => p.revenue)}
                 type="donut"
@@ -535,13 +536,13 @@ function Analytics() {
                       opposite: true, 
                       title: { text: 'Revenue (₱)', style: { color: isDarkMode ? '#cbd5e1' : '#64748b' } }, 
                       seriesName: 'Revenue',
-                      labels: { formatter: (val) => `₱${(val/1000).toFixed(0)}k`, style: { colors: isDarkMode ? '#cbd5e1' : '#64748b' } }
+                      labels: { formatter: pesoShort, style: { colors: isDarkMode ? '#cbd5e1' : '#64748b' } }
                     }
                   ],
                   dataLabels: { enabled: false },
                   legend: { position: 'top', labels: { colors: isDarkMode ? '#cbd5e1' : '#64748b' } },
                   grid: { strokeDashArray: 4, borderColor: isDarkMode ? '#334155' : '#e5e7eb' },
-                  tooltip: { y: { formatter: (val, opts) => opts.seriesIndex === 1 ? `₱${Number(val).toLocaleString()}` : (val ?? 0) } }
+                  tooltip: { y: { formatter: (val, opts) => opts.seriesIndex === 1 ? `₱${Number(val).toLocaleString('en-PH')}` : (val ?? 0) } }
                 }}
                 series={[
                   { name: 'Bookings', data: agentPerformance.slice(0, 10).map(a => a.bookings) },
@@ -645,9 +646,9 @@ function Analytics() {
                         if (!d) return `${val ?? 0}`;
                         if (seriesIndex === 0) {
                           const arrRate = d.total > 0 ? (d.arrived / d.total * 100).toFixed(1) : '0';
-                          return `${(val ?? 0).toLocaleString()} (${arrRate}% arrival rate)`;
+                          return `${(val ?? 0).toLocaleString('en-PH')} (${arrRate}% arrival rate)`;
                         }
-                        return `${(val ?? 0).toLocaleString()}`;
+                        return `${(val ?? 0).toLocaleString('en-PH')}`;
                       }
                     }
                   }
@@ -684,7 +685,7 @@ function Analytics() {
                       opposite: true, 
                       title: { text: 'Revenue (₱)', style: { color: isDarkMode ? '#cbd5e1' : '#64748b' } }, 
                       seriesName: 'Revenue',
-                      labels: { formatter: (val) => `₱${(val/1000).toFixed(0)}k`, style: { colors: isDarkMode ? '#cbd5e1' : '#64748b' } }
+                      labels: { formatter: pesoShort, style: { colors: isDarkMode ? '#cbd5e1' : '#64748b' } }
                     }
                   ],
                   dataLabels: { enabled: false },
@@ -692,7 +693,7 @@ function Analytics() {
                   markers: { size: 4 },
                   grid: { strokeDashArray: 4, borderColor: isDarkMode ? '#334155' : '#e5e7eb' },
                   legend: { position: 'top', labels: { colors: isDarkMode ? '#cbd5e1' : '#64748b' } },
-                  tooltip: { y: { formatter: (val, opts) => opts.seriesIndex === 1 ? `₱${Number(val).toLocaleString()}` : (val ?? 0) } }
+                  tooltip: { y: { formatter: (val, opts) => opts.seriesIndex === 1 ? `₱${Number(val).toLocaleString('en-PH')}` : (val ?? 0) } }
                 }}
                 series={[
                   { name: 'Bookings', type: 'column', data: timeSeriesData.byMonth.map(m => m.count) },
@@ -740,9 +741,9 @@ function Analytics() {
                     colors: ['#10B981'],
                     xaxis: { 
                       categories: marketingChannels.slice(0, 10).map(m => m.channel),
-                      labels: { formatter: (val) => `₱${(val/1000).toFixed(0)}k`, style: { colors: isDarkMode ? '#cbd5e1' : '#64748b' } }
+                      labels: { formatter: pesoShort, style: { colors: isDarkMode ? '#cbd5e1' : '#64748b' } }
                     },
-                    tooltip: { y: { formatter: (val) => `₱${Number(val).toLocaleString()}` } },
+                    tooltip: { y: { formatter: (val) => `₱${Number(val).toLocaleString('en-PH')}` } },
                     dataLabels: { enabled: false },
                     grid: { strokeDashArray: 4, borderColor: isDarkMode ? '#334155' : '#e5e7eb' }
                   }}

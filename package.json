@@ -24,7 +24,16 @@
     "extends": [
       "react-app",
       "react-app/jest"
-    ]
+    ],
+    "rules": {
+      "no-restricted-syntax": [
+        "warn",
+        {
+          "selector": "CallExpression[callee.property.name=/^toLocale(String|DateString|TimeString)$/][arguments.length=0]",
+          "message": "Pass the locale explicitly ('en-PH'): with no locale, numbers follow the viewer's OS region (e.g. Indian 1,15,000 grouping)."
+        }
+      ]
+    }
   },
   "browserslist": {
     "production": [

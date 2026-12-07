@@ -287,7 +287,7 @@ function AdPerformance() {
                     <p>From all ad campaigns</p>
                   </div>
                   <div className="analytics-card-body">
-                    <div className="stat-large">{summary.totalBookings.toLocaleString()}</div>
+                    <div className="stat-large">{summary.totalBookings.toLocaleString('en-PH')}</div>
                   </div>
                 </div>
                 <div className="analytics-card">
@@ -296,7 +296,7 @@ function AdPerformance() {
                     <p>Generated from ads</p>
                   </div>
                   <div className="analytics-card-body">
-                    <div className="stat-large">₱{summary.totalRevenue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                    <div className="stat-large">₱{summary.totalRevenue.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
                   </div>
                 </div>
                 <div className="analytics-card">
@@ -400,12 +400,12 @@ function AdPerformance() {
                           </div>
                           <div className="adc-metric">
                             <FiDollarSign size={13} />
-                            <span className="adc-metric-val">₱{ad.totalRevenue.toLocaleString('en-US', { maximumFractionDigits: 0 })}</span>
+                            <span className="adc-metric-val">₱{ad.totalRevenue.toLocaleString('en-PH', { maximumFractionDigits: 0 })}</span>
                             <span className="adc-metric-lbl">Revenue</span>
                           </div>
                           <div className="adc-metric">
                             <FiDollarSign size={13} style={{ color: '#8b5cf6' }} />
-                            <span className="adc-metric-val">₱{ad.avgRevenuePerBooking.toLocaleString('en-US', { maximumFractionDigits: 0 })}</span>
+                            <span className="adc-metric-val">₱{ad.avgRevenuePerBooking.toLocaleString('en-PH', { maximumFractionDigits: 0 })}</span>
                             <span className="adc-metric-lbl">Avg / Booking</span>
                           </div>
                         </div>
@@ -437,7 +437,7 @@ function AdPerformance() {
                                   <tr key={b.status}>
                                     <td>{fmtStatus(b.status)}</td>
                                     <td>{b.count}</td>
-                                    <td>{b.revenue > 0 ? `₱${b.revenue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '–'}</td>
+                                    <td>{b.revenue > 0 ? `₱${b.revenue.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '–'}</td>
                                     <td>
                                       <div className="ad-bd-pct-row">
                                         <div className="ad-bd-pct-bar" style={{ width: `${b.pct}%` }} />
@@ -451,7 +451,7 @@ function AdPerformance() {
                                 <tr className="adc-breakdown-total">
                                   <td><strong>TOTAL</strong></td>
                                   <td><strong>{ad.totalBookings}</strong></td>
-                                  <td><strong>{totalSales > 0 ? `₱${totalSales.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '–'}</strong></td>
+                                  <td><strong>{totalSales > 0 ? `₱${totalSales.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '–'}</strong></td>
                                   <td><strong>100%</strong></td>
                                 </tr>
                               </tfoot>

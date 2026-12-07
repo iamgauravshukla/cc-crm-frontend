@@ -112,7 +112,7 @@ export default function MyQA() {
                 <div className={`cqa-kpi score-${scoreClass(qa.avgScore)}`} title="Your average quality score (0–100)"><b>{qa.avgScore ?? '—'}</b><span>Avg score / 100</span></div>
                 <div className="cqa-kpi flag" title="Chats with a red flag — check the tips below"><b>{qa.flagged}</b><span>Red-flagged</span></div>
                 <div className="cqa-kpi" title="Median time from the customer's first message to your first reply"><b>{fmtSec(qa.medianFirstResponseSec)}</b><span>Median first response</span></div>
-                {b && <div className="cqa-kpi" title="Your revenue in this period — same formula as the Sales Report"><b>₱{Math.round(b.revenue).toLocaleString()}</b><span>Revenue</span></div>}
+                {b && <div className="cqa-kpi" title="Your revenue in this period — same formula as the Sales Report"><b>₱{Math.round(b.revenue).toLocaleString('en-PH')}</b><span>Revenue</span></div>}
               </div>
 
               {(qa.strengths.length > 0 || qa.weaknesses.length > 0) && (
@@ -159,7 +159,7 @@ export default function MyQA() {
                         <div className="cqa-kpi"><b>{b.showRate != null ? `${b.showRate}%` : '—'}</b><span>Show rate</span></div>
                         <div className="cqa-kpi"><b>{b.cancelRate != null ? `${b.cancelRate}%` : '—'}</b><span>Cancellation rate</span></div>
                         <div className="cqa-kpi"><b>{b.conversionRate != null ? `${b.conversionRate}%` : '—'}</b><span>Conversion</span></div>
-                        <div className="cqa-kpi"><b>{b.revenuePerArrival != null ? `₱${b.revenuePerArrival.toLocaleString()}` : '—'}</b><span>Revenue / arrival</span></div>
+                        <div className="cqa-kpi"><b>{b.revenuePerArrival != null ? `₱${b.revenuePerArrival.toLocaleString('en-PH')}` : '—'}</b><span>Revenue / arrival</span></div>
                       </div>
                     </div>
                   )}

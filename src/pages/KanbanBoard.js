@@ -302,7 +302,7 @@ export default function KanbanBoard() {
                             )}
                             {card.totalPrice > 0 && (
                               <span className="card-meta-item price">
-                                ₱{card.totalPrice.toLocaleString()}
+                                ₱{card.totalPrice.toLocaleString('en-PH')}
                               </span>
                             )}
                           </div>

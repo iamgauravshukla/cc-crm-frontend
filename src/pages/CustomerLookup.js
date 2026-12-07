@@ -118,12 +118,12 @@ function CustomerLookup() {
                   </div>
                   <div className="stat-box">
                     <FiDollarSign />
-                    <div className="stat-value">₱{customer.totalSpend.toLocaleString()}</div>
+                    <div className="stat-value">₱{customer.totalSpend.toLocaleString('en-PH')}</div>
                     <div className="stat-label">Total Spend</div>
                   </div>
                   <div className="stat-box">
                     <FiDollarSign />
-                    <div className="stat-value">₱{customer.avgSpend.toLocaleString()}</div>
+                    <div className="stat-value">₱{customer.avgSpend.toLocaleString('en-PH')}</div>
                     <div className="stat-label">Avg. per Visit</div>
                   </div>
                   <div className="stat-box">
@@ -166,7 +166,7 @@ function CustomerLookup() {
                         <td>{b.branch}</td>
                         <td><span className={getStatusClass(b.status)}>{b.status}</span></td>
                         <td>{b.treatment}</td>
-                        <td>₱{(b.totalPrice || 0).toLocaleString()}</td>
+                        <td>₱{(b.totalPrice || 0).toLocaleString('en-PH')}</td>
                         <td>{b.agent}</td>
                         <td className="remarks-cell">{b.remarks || ''}</td>
                         {bookings.some(bk => bk.followUpDate) && <td>{b.followUpDate || ''}</td>}

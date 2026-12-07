@@ -216,13 +216,13 @@ function Dashboard({ onLogout }) {
                       </div>
                       <div className="kpi-content">
                         <p className="kpi-label">Total Revenue (All Payments)</p>
-                        <h3 className="kpi-value">₱{dashboardData.kpis.revenue.today.toLocaleString()}</h3>
+                        <h3 className="kpi-value">₱{dashboardData.kpis.revenue.today.toLocaleString('en-PH')}</h3>
                         <div className="kpi-comparison">
                           <span className={`trend-badge ${dashboardData.kpis.revenue.trend}`}>
                             {dashboardData.kpis.revenue.trend === 'up' ? <FiTrendingUp /> : <FiTrendingDown />}
                             {Math.abs(dashboardData.kpis.revenue.change)}%
                           </span>
-                          <span className="yesterday-value">vs ₱{dashboardData.kpis.revenue.yesterday.toLocaleString()} yesterday</span>
+                          <span className="yesterday-value">vs ₱{dashboardData.kpis.revenue.yesterday.toLocaleString('en-PH')} yesterday</span>
                         </div>
                       </div>
                     </div>
@@ -235,9 +235,9 @@ function Dashboard({ onLogout }) {
                       </div>
                       <div className="kpi-content">
                         <p className="kpi-label">Avg Booking Value</p>
-                        <h3 className="kpi-value">₱{dashboardData.kpis.avgBookingValue.today.toLocaleString()}</h3>
+                        <h3 className="kpi-value">₱{dashboardData.kpis.avgBookingValue.today.toLocaleString('en-PH')}</h3>
                         <div className="kpi-comparison">
-                          <span className="yesterday-value">Yesterday: ₱{dashboardData.kpis.avgBookingValue.yesterday.toLocaleString()}</span>
+                          <span className="yesterday-value">Yesterday: ₱{dashboardData.kpis.avgBookingValue.yesterday.toLocaleString('en-PH')}</span>
                         </div>
                       </div>
                     </div>
@@ -273,7 +273,7 @@ function Dashboard({ onLogout }) {
                           <div className="performer-rank">{idx + 1}</div>
                           <div className="performer-info">
                             <strong>{branch.name}</strong>
-                            <span>{branch.bookings} bookings • ₱{branch.revenue.toLocaleString()}</span>
+                            <span>{branch.bookings} bookings • ₱{branch.revenue.toLocaleString('en-PH')}</span>
                           </div>
                         </div>
                       ))}
@@ -289,7 +289,7 @@ function Dashboard({ onLogout }) {
                           <div className="performer-rank">{idx + 1}</div>
                           <div className="performer-info">
                             <strong>{agent.name}</strong>
-                            <span>{agent.bookings} bookings • ₱{agent.revenue.toLocaleString()}</span>
+                            <span>{agent.bookings} bookings • ₱{agent.revenue.toLocaleString('en-PH')}</span>
                           </div>
                         </div>
                       ))}

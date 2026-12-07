@@ -899,7 +899,7 @@ function OldBookings() {
           {/* Chips row — always visible */}
           <div className="qf-chips-row">
             <span className="qf-quick-label">Quick filters</span>
-            <span className="qf-result-count">Showing {(pagination.total || 0).toLocaleString()} bookings</span>
+            <span className="qf-result-count">Showing {(pagination.total || 0).toLocaleString('en-PH')} bookings</span>
             <div className="qf-chips">
               {activeFilters.map(f => (
                 <div key={f.id} className="qf-chip" onClick={() => openEditFilter(f)} title="Click to edit filter">
@@ -1633,7 +1633,7 @@ function OldBookings() {
                                 {entry.action === 'UPDATED'        && 'updated booking'}
                                 {entry.action === 'BULK_STATUS'    && 'bulk-updated status'}
                               </span>
-                              <span className="activity-time">{new Date(entry.created_at).toLocaleString()}</span>
+                              <span className="activity-time">{new Date(entry.created_at).toLocaleString('en-PH')}</span>
                             </div>
                             {Object.keys(entry.changes || {}).length > 0 && (
                               <div className="activity-changes">
