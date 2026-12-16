@@ -6,7 +6,8 @@ import ReactApexChart from 'react-apexcharts';
 import { useTheme } from '../context/ThemeContext';
 import { getSalesReport, getSalesBookings } from '../services/api';
 import QuickFilterBar from '../components/QuickFilterBar';
-import { useConfig } from '../hooks/useConfig';
+import { useBookingFilterFields } from '../hooks/useBookingFilterFields';
+import { toFilterParams } from '../utils/bookingFilters';
 import { branchColor } from '../utils/branchColors';
 import './SalesReport.css';
 import { peso, pesoShort } from '../utils/format';
@@ -23,6 +24,8 @@ const initDefaultDateRange = () => {
   ];
 };
 
+const PAGE_FIELDS = [{ key: 'dateRange', fieldLabel: 'Date Range', type: 'daterange' }];
+
 const SalesReport = () => {
   const { theme } = useTheme();
   const isDarkMode = theme === 'dark';
@@ -34,26 +37,12 @@ const SalesReport = () => {
   // Bookings behind one branch bar of the "By Branch" chart
   const [salesDrill, setSalesDrill]   = useState(null); // { branch, bookings, loading }
 
-  // Branch options come from the Config page so new branches (e.g. TBF) appear automatically
-  const { options: cfgOptions } = useConfig();
-  const SALES_FILTER_FIELDS = [
-    {
-      key: 'branch',
-      fieldLabel: 'Branch',
-      type: 'select',
-      multiSelect: true,
-      options: cfgOptions.branches,
-    },
-    {
-      key: 'dateRange',
-      fieldLabel: 'Date Range',
-      type: 'daterange',
-    },
-  ];
+  const filterFields = useBookingFilterFields({ extra: PAGE_FIELDS, exclude: ['appointmentDate'] });
 
   // Derive API params from active filters
   const dateFilter       = activeFilters.find(f => f.field === 'dateRange');
-  const selectedBranch   = activeFilters.find(f => f.field === 'branch')?.value || 'all';
+  const branchFilters    = activeFilters.filter(f => f.field === 'branch');
+  const { cf }           = toFilterParams(activeFilters);
   const appliedStartDate = dateFilter?.dateFrom || '';
   const appliedEndDate   = dateFilter?.dateTo   || '';
 
@@ -63,14 +52,14 @@ const SalesReport = () => {
         return;
       }
       setLoading(true);
-      const response = await getSalesReport({ startDate: appliedStartDate, endDate: appliedEndDate, branch: selectedBranch });
+      const response = await getSalesReport({ startDate: appliedStartDate, endDate: appliedEndDate, cf });
       setSalesData(response.data.data);
     } catch (error) {
       console.error('Error fetching sales report:', error);
     } finally {
       setLoading(false);
     }
-  }, [appliedStartDate, appliedEndDate, selectedBranch]);
+  }, [appliedStartDate, appliedEndDate, cf]);
 
   useEffect(() => {
     fetchSalesReport();
@@ -82,7 +71,7 @@ const SalesReport = () => {
     if (salesDrill?.branch === branch) { setSalesDrill(null); return; } // toggle off
     setSalesDrill({ branch, bookings: [], loading: true });
     try {
-      const res = await getSalesBookings({ branch, startDate: appliedStartDate, endDate: appliedEndDate });
+      const res = await getSalesBookings({ branch, startDate: appliedStartDate, endDate: appliedEndDate, cf });
       setSalesDrill(prev => prev?.branch === branch
         ? { branch, bookings: res.data.bookings || [], loading: false }
         : prev);
@@ -697,7 +686,7 @@ const SalesReport = () => {
             </div>
             <div className="header-actions">
               <QuickFilterBar
-                fields={SALES_FILTER_FIELDS}
+                fields={filterFields}
                 activeFilters={activeFilters}
                 onChange={(f) => setActiveFilters(f)}
                 resultLabel="bookings"
@@ -715,7 +704,7 @@ const SalesReport = () => {
               <span className="overall-sales-label">Overall Sales</span>
               <div className="overall-sales-amount">₱{rangeSales.overall.toLocaleString('en-PH')}</div>
               <div className="overall-sales-meta">
-                {selectedBranch === 'all' ? 'All Branches' : selectedBranch}
+                {branchFilters.length ? branchFilters.map(f => f.displayValue).join(', ') : 'All Branches'}
                 &nbsp;·&nbsp;{rangeDisplay}
               </div>
             </div>

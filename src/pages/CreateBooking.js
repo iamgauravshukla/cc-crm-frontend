@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { createBooking } from '../services/api';
 import { useConfig } from '../hooks/useConfig';
+import { useFilterOptions } from '../hooks/useFilterOptions';
 import Sidebar from '../components/Sidebar';
 import Loader from '../components/Loader';
 import { FiUser, FiCalendar, FiDollarSign, FiUsers, FiFileText, FiCheck } from 'react-icons/fi';
@@ -13,6 +14,7 @@ function CreateBooking() {
   const [success, setSuccess] = useState('');
   const [user, setUser] = useState(null);
   const { options: cfgOptions, loading: cfgLoading } = useConfig();
+  const { promos } = useFilterOptions();
 
   const [formData, setFormData] = useState({
     branch: '',
@@ -38,6 +40,8 @@ function CreateBooking() {
     companionTreatment: '',
     companionGender: '',
     companionArea: '',
+    companionPhone: '',
+    promo: '',
     bookingDetails: '',
     agent: '',
     adInteracted: '',
@@ -259,13 +263,26 @@ function CreateBooking() {
                 </div>
                 <div className="form-grid">
                   <div className="form-group full-width">
-                    <label>Promo/Treatment <span className="required">*</span></label>
+                    <label>Treatment <span className="required">*</span></label>
                     <select name="treatment" value={formData.treatment} onChange={handleChange} required>
                       <option value="">Select Treatment</option>
                       {treatments.map(treatment => (
                         <option key={treatment} value={treatment}>{treatment}</option>
                       ))}
                     </select>
+                  </div>
+                  <div className="form-group full-width">
+                    <label>Promo</label>
+                    <input
+                      type="text"
+                      name="promo"
+                      value={formData.promo}
+                      onChange={handleChange}
+                      list="promo-list"
+                      maxLength={200}
+                      placeholder="e.g. Buy1 Get1, 20% off promo, Single session promo (optional)"
+                    />
+                    <datalist id="promo-list">{promos.map(p => <option key={p} value={p} />)}</datalist>
                   </div>
                 </div>
               </div>
@@ -401,6 +418,17 @@ function CreateBooking() {
                       value={formData.companionLastName}
                       onChange={handleChange}
                       placeholder="Last name"
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <label>Companion Number</label>
+                    <input
+                      type="tel"
+                      name="companionPhone"
+                      value={formData.companionPhone}
+                      onChange={handleChange}
+                      placeholder="Phone number (optional)"
                     />
                   </div>
 

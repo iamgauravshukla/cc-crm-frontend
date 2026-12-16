@@ -4,9 +4,9 @@ import Sidebar from '../components/Sidebar';
 import Loader from '../components/Loader';
 import ReactApexChart from 'react-apexcharts';
 import html2canvas from 'html2canvas';
-import { FiRefreshCw, FiAlertCircle, FiX, FiMaximize2, FiPhone, FiMail, FiCamera, FiDownload, FiChevronDown } from 'react-icons/fi';
+import { FiRefreshCw, FiAlertCircle, FiX, FiMaximize2, FiCamera, FiDownload, FiChevronDown } from 'react-icons/fi';
 import { useTheme } from '../context/ThemeContext';
-import ScrollableTable from '../components/ScrollableTable';
+import ReportBookingList, { LayoutToggle, defaultLayout } from '../components/ReportBookingList';
 import WidgetFilter, { widgetFiltersToParam, singleFilterToParam, EMPTY_WFILTER } from '../components/WidgetFilter';
 import SavedViewsMenu from '../components/SavedViewsMenu';
 import { useFilterOptions } from '../hooks/useFilterOptions';
@@ -29,6 +29,7 @@ const DailyReports = () => {
 
   // Inline bar-click drill-down
   const [drillDown, setDrillDown] = useState(null);
+  const [layout, setLayout] = useState(defaultLayout); // table or cards, for every booking list
   // { chartKey, branch, bookings: [], loading: bool }
   const bookingsCache = useRef({});
 
@@ -215,44 +216,19 @@ const DailyReports = () => {
               <span className="dr-drilldown-count">{drillDown.bookings.length} booking{drillDown.bookings.length !== 1 ? 's' : ''}</span>
             )}
           </div>
-          <button className="dr-drilldown-close" onClick={() => setDrillDown(null)} title="Close">
-            <FiX size={15} />
-          </button>
+          <div className="dr-drilldown-actions">
+            <LayoutToggle layout={layout} onChange={setLayout} />
+            <button className="dr-drilldown-close" onClick={() => setDrillDown(null)} title="Close">
+              <FiX size={15} />
+            </button>
+          </div>
         </div>
         {drillDown.loading ? (
           <div className="dr-drilldown-msg">Loading bookings…</div>
         ) : drillDown.bookings.length === 0 ? (
           <div className="dr-drilldown-msg">No bookings found for {drillDown.branch}</div>
         ) : (
-          <ScrollableTable className="dr-drilldown-table-wrap">
-            <table className="bookings-table">
-              <thead>
-                <tr>
-                  <th>Name</th><th>Age</th><th>Date</th><th>Treatment</th><th>Status</th>
-                  <th>Contact</th><th>Price</th><th>Agent</th>
-                </tr>
-              </thead>
-              <tbody>
-                {drillDown.bookings.map((b, i) => (
-                  <tr key={i}>
-                    <td><strong>{b.firstName} {b.lastName}</strong></td>
-                    <td>{b.age ?? '-'}</td>
-                    <td style={{ whiteSpace:'nowrap' }}>{b.date}</td>
-                    <td>{b.treatment}</td>
-                    <td><span className={`status-badge status-${(b.status||'').toLowerCase().replace(/\s+/g,'-')}`}>{b.status}</span></td>
-                    <td className="contact-cell">
-                      <div className="contact-info">
-                        {b.phone && <a href={`tel:${b.phone}`} title={b.phone}><FiPhone size={13}/></a>}
-                        {b.email && <a href={`mailto:${b.email}`} title={b.email}><FiMail size={13}/></a>}
-                      </div>
-                    </td>
-                    <td>₱{Number(b.totalPrice||0).toLocaleString('en-PH')}</td>
-                    <td>{b.agent}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </ScrollableTable>
+          <ReportBookingList bookings={drillDown.bookings} layout={layout} />
         )}
       </div>
     );
@@ -501,40 +477,19 @@ const DailyReports = () => {
             <div className="modal-content dr-modal-wide" onClick={e => e.stopPropagation()}>
               <div className="modal-header">
                 <h2>{MODAL_LABELS[expandedSection] || 'Bookings'}</h2>
-                <button className="modal-close-btn" onClick={() => { setExpandedSection(null); setModalBookings([]); }}>
-                  <FiX size={24} />
-                </button>
+                <div className="dr-drilldown-actions">
+                  <LayoutToggle layout={layout} onChange={setLayout} />
+                  <button className="modal-close-btn" onClick={() => { setExpandedSection(null); setModalBookings([]); }}>
+                    <FiX size={24} />
+                  </button>
+                </div>
               </div>
               {modalLoading ? (
                 <div className="modal-loading">Loading bookings…</div>
               ) : modalBookings.length === 0 ? (
                 <div className="modal-empty">No bookings found</div>
               ) : (
-                <ScrollableTable className="bookings-table-wrapper">
-                  <table className="bookings-table">
-                    <thead>
-                      <tr><th>Name</th><th>Age</th><th>Branch</th><th>Date</th><th>Treatment</th><th>Contact</th><th>Status</th><th>Price</th><th>Agent</th></tr>
-                    </thead>
-                    <tbody>
-                      {modalBookings.map((b, i) => (
-                        <tr key={i}>
-                          <td><strong>{b.firstName} {b.lastName}</strong></td>
-                          <td>{b.age ?? '-'}</td>
-                          <td>{b.branch}</td><td>{b.date}</td><td>{b.treatment}</td>
-                          <td className="contact-cell">
-                            <div className="contact-info">
-                              {b.phone && <a href={`tel:${b.phone}`} title={b.phone}><FiPhone size={14}/></a>}
-                              {b.email && <a href={`mailto:${b.email}`} title={b.email}><FiMail size={14}/></a>}
-                            </div>
-                          </td>
-                          <td><span className={`status-badge status-${(b.status||'').toLowerCase().replace(/\s+/g,'-')}`}>{b.status}</span></td>
-                          <td><strong>₱{Number(b.totalPrice||0).toLocaleString('en-PH')}</strong></td>
-                          <td>{b.agent}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </ScrollableTable>
+                <ReportBookingList bookings={modalBookings} layout={layout} tableClassName="bookings-table-wrapper" />
               )}
             </div>
           </div>

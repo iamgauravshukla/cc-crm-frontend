@@ -1,8 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { FiSearch, FiUser, FiCalendar, FiDollarSign, FiRepeat, FiAlertTriangle } from 'react-icons/fi';
 import { getCustomerHistory } from '../services/api';
 import Sidebar from '../components/Sidebar';
 import Loader from '../components/Loader';
+import QuickFilterBar from '../components/QuickFilterBar';
+import { useBookingFilterFields } from '../hooks/useBookingFilterFields';
+import { toFilterParams } from '../utils/bookingFilters';
 import './CustomerLookup.css';
 
 const STATUS_COMPLETED = new Set(['arrived & bought', 'comeback & bought', 'arrived not potential']);
@@ -24,25 +27,36 @@ function CustomerLookup() {
   const [loading, setLoading]     = useState(false);
   const [error, setError]         = useState('');
   const [result, setResult]       = useState(null); // { customer, bookings }
-  const [searched, setSearched]   = useState(false);
+  const [searched, setSearched]   = useState('');  // the text behind the current result
 
-  const handleSearch = async (e) => {
-    e.preventDefault();
-    const q = query.trim();
-    if (!q || q.length < 3) return;
+  const [activeFilters, setActiveFilters] = useState([]);
+  const filterFields = useBookingFilterFields();
+  const latest = useRef(0); // ignores a slow response that a newer search has replaced
+
+  const search = async (text, filters) => {
+    const q = text.trim();
+    if (q.length < 3) return;
+    const id = ++latest.current;
     setLoading(true);
     setError('');
     setResult(null);
-    setSearched(false);
+    setSearched('');
     try {
-      const res = await getCustomerHistory(q);
+      const res = await getCustomerHistory(q, toFilterParams(filters));
+      if (id !== latest.current) return;
       setResult(res.data);
-      setSearched(true);
+      setSearched(q);
     } catch (err) {
-      setError(err.response?.data?.error || 'Search failed');
+      if (id === latest.current) setError(err.response?.data?.error || 'Search failed');
     } finally {
-      setLoading(false);
+      if (id === latest.current) setLoading(false);
     }
+  };
+
+  const handleSearch = (e) => { e.preventDefault(); search(query, activeFilters); };
+  const handleFilters = (filters) => {
+    setActiveFilters(filters);
+    if (searched) search(searched, filters);
   };
 
   const { customer, bookings = [] } = result || {};
@@ -74,6 +88,11 @@ function CustomerLookup() {
             </button>
           </form>
 
+          <div className="lookup-filters">
+            <QuickFilterBar fields={filterFields} activeFilters={activeFilters} onChange={handleFilters}
+              resultCount={searched ? bookings.length : undefined} resultLabel="bookings" />
+          </div>
+
           {error && <div className="alert alert-error">{error}</div>}
 
           {loading && <Loader message="Searching..." />}
@@ -81,8 +100,8 @@ function CustomerLookup() {
           {searched && !loading && !customer && (
             <div className="lookup-empty">
               <FiUser size={48} />
-              <p>No bookings found for <strong>{query}</strong></p>
-              <p className="muted">Try a phone number, email, or full name.</p>
+              <p>No bookings found for <strong>{searched}</strong></p>
+              <p className="muted">{activeFilters.length ? 'None of their bookings match these filters. Try removing one.' : 'Try a phone number, email, or full name.'}</p>
             </div>
           )}
 

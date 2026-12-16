@@ -179,3 +179,5 @@
 }
 .purchase-date { font-size: 12px; color: var(--text-secondary); display: block; margin-bottom: 4px; }
 .purchase-item p { margin: 0; font-size: 14px; color: var(--text-primary); }
+
+.lookup-filters { margin: -12px 0 24px; }

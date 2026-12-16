@@ -52,8 +52,9 @@ export const deleteBooking      = (rowNumber)     => api.delete(`/bookings/${row
 export const bulkUpdateStatus   = (data)          => api.post('/bookings/bulk-status', data);
 export const bulkEditBookings   = (data)          => api.post('/bookings/bulk-edit', data);
 export const bulkDeleteBookings = (recordIds)     => api.post('/bookings/bulk-delete', { recordIds });
-export const getCustomerHistory = (query)         => api.get('/bookings/customer', { params: { query } });
+export const getCustomerHistory = (query, params) => api.get('/bookings/customer', { params: { query, ...params } });
 export const exportBookings     = (params)        => api.get('/bookings/export', { params, responseType: 'blob' });
+export const getBookingIds      = (params)        => api.get('/bookings/ids', { params });
 export const getActivityLog     = (bookingId)     => api.get(`/bookings/${bookingId}/activity`);
 export const getKanbanBookings  = (params)        => api.get('/bookings/kanban', { params });
 export const getFilterOptions   = ()              => api.get('/bookings/filter-options');

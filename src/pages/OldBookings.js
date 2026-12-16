@@ -1,11 +1,18 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { FiArrowDown, FiArrowUp, FiGrid, FiList, FiEdit2, FiX, FiSave, FiFilter, FiSearch, FiCamera, FiTrash2, FiAlertTriangle, FiDownload, FiBookmark, FiClock, FiCheckCircle, FiAlertCircle, FiRefreshCw, FiRepeat } from 'react-icons/fi';
+import { FiArrowDown, FiArrowUp, FiGrid, FiList, FiEdit2, FiX, FiSave, FiSearch, FiCamera, FiTrash2, FiAlertTriangle, FiDownload, FiBookmark, FiClock, FiCheckCircle, FiAlertCircle, FiRefreshCw, FiRepeat } from 'react-icons/fi';
 import html2canvas from 'html2canvas';
-import { getOldBookings, deleteBooking, exportBookings, bulkUpdateStatus, bulkEditBookings, bulkDeleteBookings, getSavedViews, createSavedView, deleteSavedView, getActivityLog, updateBooking, updateValidation, updateBookingFlags } from '../services/api';
+import { getOldBookings, deleteBooking, exportBookings, bulkUpdateStatus, bulkEditBookings, bulkDeleteBookings, getSavedViews, createSavedView, deleteSavedView, getActivityLog, updateBooking, updateValidation, updateBookingFlags, getBookingIds } from '../services/api';
 import { useConfig } from '../hooks/useConfig';
 import Sidebar from '../components/Sidebar';
 import Loader from '../components/Loader';
 import ScrollableTable from '../components/ScrollableTable';
+import QuickFilterBar from '../components/QuickFilterBar';
+import BookingFieldInput from '../components/BookingFieldInput';
+import CellEditor from '../components/CellEditor';
+import { useBookingFilterFields } from '../hooks/useBookingFilterFields';
+import { useFilterOptions } from '../hooks/useFilterOptions';
+import { toFilterParams } from '../utils/bookingFilters';
+import { BOOKING_EDIT_FIELDS, EDIT_FIELD_BY_KEY, fromEditorValue, canApply } from '../utils/bookingEditFields';
 
 // Custom hook for debouncing
 function useDebounce(value, delay) {
@@ -56,23 +63,30 @@ const FIELD_LABELS = {
   is_ots:               'OTS',
   is_high_priority:     'High Priority',
   is_meta_conversion:   'Meta Conversion',
+  is_ad_id:             'Ad ID Status',
+  is_companion:         'With Companion',
+  is_promo_hunter:      'Promo Hunter',
+  promo:                'Promo',
+  companion_phone:      'Companion Number',
+  companion_area:       'Companion Area',
+  booking_date:         'Booked On',
+  booking_time:         'Booked At',
+  underage_status:      'Underage Status',
+  db_status:            'Double Booking Status',
+  cancel_validation:    'Cancel Validation',
 };
 
-// Filter vocabularies whose labels differ from the API keys
-const CONTACT_OPTS = [
-  { key: 'both',      label: 'Phone & email' },
-  { key: 'hasPhone',  label: 'Has phone' },
-  { key: 'phoneOnly', label: 'Phone only' },
-  { key: 'emailOnly', label: 'Email only' },
-  { key: 'none',      label: 'No contact info' },
+// The most bookings one edit may touch — same cap as the server's MAX_BULK
+const MAX_SELECT = 1000;
+
+// Checkbox columns anyone can tick, in table order
+const FLAG_COLUMNS = [
+  ['isOts',            'OTS (On-The-Spot)'],
+  ['isCompanion',      'With Companion'],
+  ['isAdId',           'Ad ID Status — tick when the ad ID was entered incorrectly'],
+  ['isMetaConversion', 'Meta Conversion'],
 ];
-const FLAG_OPTS = [
-  { key: 'promohunter',     label: 'Promo hunter' },
-  { key: 'companion',       label: 'Has companion' },
-  { key: 'ots',             label: 'OTS' },
-  { key: 'cancelvalidated', label: 'Cancel validated' },
-  { key: 'followup',        label: 'Has follow-up' },
-];
+
 // One-click work queues — each replaces the current filters with a ready-made set
 const qv = (field, fieldLabel, value, displayValue, extra = {}) =>
   ({ id: `qv-${field}`, field, fieldLabel, operator: 'is', value, dateFrom: '', dateTo: '', displayValue, ...extra });
@@ -82,7 +96,7 @@ const QUICK_VIEWS = [
   { key: 'double',   label: 'Double-booking pending', filters: [qv('dbStatus', 'Double Booking Status', 'Pending', 'Pending', { values: ['Pending'] })] },
   { key: 'followup', label: 'Follow-ups due',        filters: [qv('followUp', 'Follow-up', 'today', 'Due today')] },
   { key: 'overdue',  label: 'Overdue follow-ups',    filters: [qv('followUp', 'Follow-up', 'overdue', 'Overdue')] },
-  { key: 'promo',    label: 'Promo hunters',         filters: [qv('flags', 'Flags', 'Promo hunter', 'Promo hunter', { values: ['Promo hunter'] })] },
+  { key: 'promo',    label: 'Promo hunters',         filters: [qv('isPromoHunter', 'Promo Hunter', 'yes', 'Checked')] },
   { key: 'comeback', label: 'Comeback & bought',     filters: [qv('status', 'Status', 'Comeback & bought', 'Comeback & bought', { values: ['Comeback & bought'] })] },
   { key: 'nocontact', label: 'No contact info',      filters: [qv('contact', 'Contact Info', 'No contact info', 'No contact info')] },
 ];
@@ -111,16 +125,6 @@ function OldBookings() {
     dateTo: '',
     displayValue: 'Today',
   }]);
-  const [showBuilder, setShowBuilder] = useState(false);
-  const [builderField, setBuilderField] = useState('');
-  const [builderOperator, setBuilderOperator] = useState('is');
-  const [builderValue, setBuilderValue] = useState('');
-  const [builderValues, setBuilderValues] = useState([]); // multi-select
-  const [chipQuery, setChipQuery] = useState(''); // narrows long option lists (e.g. 79 treatments)
-  const [builderDateFrom, setBuilderDateFrom] = useState('');
-  const [builderDateTo, setBuilderDateTo] = useState('');
-  const [editingFilterId, setEditingFilterId] = useState(null);
-  
   // Debounce search term
   const debouncedSearchTerm = useDebounce(searchTerm, 500);
   
@@ -162,20 +166,16 @@ function OldBookings() {
   const [newViewName, setNewViewName] = useState('');
   const [savingView, setSavingView] = useState(false);
 
-  const limit = 50;
+  const [limit, setLimit] = useState(50);
   const { options: cfgOptions } = useConfig();
+  const { promos } = useFilterOptions();
+  const filterFields = useBookingFilterFields();
+  const editLists = { ...cfgOptions, promos };
 
   const branches        = ['All', ...cfgOptions.branches];
   const bookingStatuses = ['All', ...cfgOptions.statuses];
 
   const fetchBookings = async () => {
-    // Don't fetch if a custom date filter is active but dates aren't fully filled
-    const hasIncompleteCustomDate = activeFilters.some(
-      f => (f.field === 'createdDate' || f.field === 'appointmentDate') &&
-           f.value === 'custom' && (!f.dateFrom || !f.dateTo)
-    );
-    if (hasIncompleteCustomDate) return;
-
     setLoading(true);
     setError('');
 
@@ -186,7 +186,7 @@ function OldBookings() {
         search: debouncedSearchTerm,
         sortField,
         sortOrder: sortDir === 'desc' ? 'newest' : 'oldest',
-        ...deriveApiParams(activeFilters)
+        ...toFilterParams(activeFilters)
       };
       
       const response = await getOldBookings(params);
@@ -212,9 +212,12 @@ function OldBookings() {
 
   useEffect(() => {
     fetchBookings();
-    setSelectedIds(new Set());
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, debouncedSearchTerm, activeFilters, sortField, sortDir]);
+  }, [page, limit, debouncedSearchTerm, activeFilters, sortField, sortDir]);
+
+  // A selection survives paging and sorting, but never outlives the filters it was made
+  // under, so a bulk edit can't reach bookings the user is no longer looking at.
+  useEffect(() => { setSelectedIds(new Set()); }, [debouncedSearchTerm, activeFilters]);
 
   const handleSearch = (e) => {
     setSearchTerm(e.target.value);
@@ -269,186 +272,13 @@ function OldBookings() {
   const treatments = cfgOptions.treatments;
   const agents     = cfgOptions.agents;
 
-  // ── Quick filter system ────────────────────────────────────────────────────
-  const FILTER_FIELDS = [
-    { key: 'branch',          fieldLabel: 'Branch',           type: 'select',     multiSelect: true,  options: branches.filter(b => b !== 'All') },
-    { key: 'status',          fieldLabel: 'Status',           type: 'select',     multiSelect: true,  options: bookingStatuses.filter(s => s !== 'All') },
-    { key: 'agent',           fieldLabel: 'Agent',            type: 'select',     multiSelect: true,  options: agents },
-    { key: 'treatment',       fieldLabel: 'Treatment',        type: 'select',     multiSelect: true,  options: treatments },
-    { key: 'paymentMode',     fieldLabel: 'Payment Mode',     type: 'select',     multiSelect: true,  options: ['Cash', 'Credit', 'Debit', 'Unknown'] },
-    { key: 'underageStatus',  fieldLabel: 'Underage Status',  type: 'select',     multiSelect: true,  options: ['Pending', 'Approved', 'Rejected'] },
-    { key: 'dbStatus',        fieldLabel: 'Double Booking Status', type: 'select', multiSelect: true, options: ['Pending', 'Approved', 'Rejected'] },
-    { key: 'contact',         fieldLabel: 'Contact Info',     type: 'select',     multiSelect: false, single: true, options: CONTACT_OPTS.map(o => o.label) },
-    { key: 'flags',           fieldLabel: 'Flags',            type: 'select',     multiSelect: true,  options: FLAG_OPTS.map(o => o.label) },
-    { key: 'gender',          fieldLabel: 'Gender',           type: 'select',     multiSelect: false, single: true, options: ['Male', 'Female'] },
-    { key: 'age',             fieldLabel: 'Age',              type: 'range',      unit: 'yrs' },
-    { key: 'price',           fieldLabel: 'Total Price (₱)',  type: 'range',      unit: '₱' },
-    {
-      key: 'createdDate', fieldLabel: 'Booked On', type: 'datepreset',
-      options: [
-        { value: 'today',     label: 'Today' },
-        { value: 'yesterday', label: 'Yesterday' },
-        { value: 'thisWeek',  label: 'This Week' },
-        { value: 'last7',     label: 'Last 7 Days' },
-        { value: 'thisMonth', label: 'This Month' },
-        { value: 'lastMonth', label: 'Last Month' },
-        { value: 'last30',    label: 'Last 30 Days' },
-        { value: 'last90',    label: 'Last 90 Days' },
-        { value: 'custom',    label: 'Custom Range' },
-      ]
-    },
-    {
-      key: 'followUp', fieldLabel: 'Follow-up', type: 'datepreset',
-      options: [
-        { value: 'today',   label: 'Due today' },
-        { value: 'overdue', label: 'Overdue' },
-        { value: 'next7',   label: 'Next 7 days' },
-        { value: 'any',     label: 'Any follow-up set' },
-      ]
-    },
-    {
-      key: 'appointmentDate', fieldLabel: 'Appointment Date', type: 'datepreset',
-      options: [
-        { value: 'today',     label: 'Today' },
-        { value: 'yesterday', label: 'Yesterday' },
-        { value: 'tomorrow',  label: 'Tomorrow' },
-        { value: 'thisWeek',  label: 'This Week' },
-        { value: 'next7',     label: 'Next 7 Days' },
-        { value: 'next30',    label: 'Next 30 Days' },
-        { value: 'thisMonth', label: 'This Month' },
-        { value: 'last30',    label: 'Last 30 Days' },
-        { value: 'last90',    label: 'Last 90 Days' },
-        { value: 'lastMonth', label: 'Last Month' },
-        { value: 'custom',    label: 'Custom Range' },
-      ]
-    },
-  ];
-
-  const getFieldConfig = (key) => FILTER_FIELDS.find(f => f.key === key);
-
-  const deriveApiParams = (filters) => {
-    const p = {};
-    // Same-field filters combine: every "is" value joins one include list and every
-    // "is not" value a separate <field>Not list, so e.g. "Status is Cancelled" +
-    // "Status is not X" can be active together (double filtering).
-    const addList = (key, f) => {
-      const target = f.operator === 'is not' ? `${key}Not` : key;
-      p[target] = p[target] ? `${p[target]},${f.value}` : f.value;
-    };
-    filters.forEach(f => {
-      if (f.field === 'branch')  addList('branch', f);
-      if (f.field === 'status')  addList('status', f);
-      if (f.field === 'agent')   addList('agent', f);
-      if (f.field === 'treatment')      addList('treatment', f);
-      if (f.field === 'underageStatus') addList('underageStatus', f);
-      if (f.field === 'dbStatus')       addList('dbStatus', f);
-      if (f.field === 'paymentMode')    addList('paymentMode', { ...f, value: (f.values || f.value.split(',')).map(v => v.toLowerCase()).join(',') });
-      if (f.field === 'flags')          addList('flags', { ...f, value: (f.values || f.value.split(',')).map(v => FLAG_OPTS.find(o => o.label === v)?.key).filter(Boolean).join(',') });
-      if (f.field === 'contact')        p.contact = CONTACT_OPTS.find(o => o.label === f.value)?.key;
-      if (f.field === 'followUp')       p.followUp = f.value;
-      if (f.field === 'age')   { if (f.min !== '') p.ageMin = f.min;   if (f.max !== '') p.ageMax = f.max; }
-      if (f.field === 'price') { if (f.min !== '') p.priceMin = f.min; if (f.max !== '') p.priceMax = f.max; }
-      if (f.field === 'gender')  p.gender = f.value;
-      if (f.field === 'createdDate') {
-        if (f.value === 'custom') { p.createdStartDate = f.dateFrom; p.createdEndDate = f.dateTo; }
-        else p.createdDateRange = f.value;
-      }
-      if (f.field === 'appointmentDate') {
-        if (f.value === 'custom') { p.appointmentStartDate = f.dateFrom; p.appointmentEndDate = f.dateTo; }
-        else p.appointmentDateRange = f.value;
-      }
-    });
-    return p;
-  };
-
-  const resetBuilder = () => {
-    setChipQuery('');
-    setBuilderField('');
-    setBuilderOperator('is');
-    setBuilderValue('');
-    setBuilderValues([]);
-    setBuilderDateFrom('');
-    setBuilderDateTo('');
-  };
-
-  const isMultiSelect = (key) => !!getFieldConfig(key)?.multiSelect;
-
-  const toggleMultiValue = (opt) => {
-    setBuilderValues(prev =>
-      prev.includes(opt) ? prev.filter(v => v !== opt) : [...prev, opt]
-    );
-  };
-
-  const canApplyFilter = () => {
-    if (getFieldConfig(builderField)?.type === 'range') {
-      const a = builderDateFrom, b = builderDateTo;
-      if (a === '' && b === '') return false;
-      return !(a !== '' && b !== '' && Number(a) > Number(b));
-    }
-    if (!builderField || (!builderValue && builderValues.length === 0)) return false;
-    const cfg = getFieldConfig(builderField);
-    if (cfg?.multiSelect) return builderValues.length > 0;
-    if (!builderValue) return false;
-    if (builderValue === 'custom' && (!builderDateFrom || !builderDateTo)) return false;
-    return true;
-  };
-
-  const applyFilter = () => {
-    const config = getFieldConfig(builderField);
-    const multi = config?.multiSelect;
-    let displayValue;
-    if (multi) {
-      const label = builderValues.join(', ');
-      displayValue = builderOperator === 'is not' ? `≠ ${label}` : label;
-    } else if (config?.type === 'range') {
-      const u = config.unit === '₱' ? '₱' : '';
-      displayValue = builderDateFrom !== '' && builderDateTo !== ''
-        ? `${u}${builderDateFrom} – ${u}${builderDateTo}`
-        : builderDateFrom !== '' ? `≥ ${u}${builderDateFrom}` : `≤ ${u}${builderDateTo}`;
-    } else if (config?.type === 'datepreset') {
-      if (builderValue === 'custom') displayValue = `${builderDateFrom} – ${builderDateTo}`;
-      else displayValue = config.options.find(o => o.value === builderValue)?.label || builderValue;
-    } else if (builderOperator === 'is not') {
-      displayValue = `≠ ${builderValue}`;
-    } else {
-      displayValue = builderValue;
-    }
-    const newFilter = {
-      id: editingFilterId || Date.now().toString(),
-      field: builderField,
-      fieldLabel: config?.fieldLabel || builderField,
-      operator: builderOperator,
-      value: multi ? builderValues.join(',') : builderValue,
-      values: multi ? builderValues : undefined,
-      dateFrom: config?.type === 'range' ? '' : builderDateFrom,
-      dateTo: config?.type === 'range' ? '' : builderDateTo,
-      min: config?.type === 'range' ? builderDateFrom : undefined,
-      max: config?.type === 'range' ? builderDateTo : undefined,
-      displayValue,
-    };
-    if (editingFilterId) {
-      setActiveFilters(prev => prev.map(f => f.id === editingFilterId ? newFilter : f));
-    } else if (['datepreset', 'range'].includes(getFieldConfig(builderField)?.type) || getFieldConfig(builderField)?.single) {
-      // Date / range / single-choice filters can't meaningfully stack — replace any existing one
-      setActiveFilters(prev => [...prev.filter(f => f.field !== builderField), newFilter]);
-    } else {
-      // Branch / Status / Agent filters stack, enabling is + is-not on the same field
-      setActiveFilters(prev => [...prev, newFilter]);
-    }
-    setPage(1);
-    setShowBuilder(false);
-    setEditingFilterId(null);
-    resetBuilder();
-  };
-
-  const removeFilter = (id) => { setActiveFilters(prev => prev.filter(f => f.id !== id)); setPage(1); setSelectedIds(new Set()); };
-  const clearAllFilters = () => { setActiveFilters([]); setPage(1); setSelectedIds(new Set()); };
+  const changeFilters = (filters) => { setActiveFilters(filters); setPage(1); };
 
   // ── Export ────────────────────────────────────────────────────────────────
   const handleExport = async () => {
     setExportLoading(true);
     try {
-      const params = { search: debouncedSearchTerm, ...deriveApiParams(activeFilters) };
+      const params = { search: debouncedSearchTerm, ...toFilterParams(activeFilters) };
       const response = await exportBookings(params);
       const url  = window.URL.createObjectURL(new Blob([response.data], { type: 'text/csv' }));
       const link = document.createElement('a');
@@ -466,9 +296,27 @@ function OldBookings() {
   };
 
   // ── Multi-select ──────────────────────────────────────────────────────────
-  const handleSelectAll = () => {
-    if (selectedIds.size === bookings.length && bookings.length > 0) setSelectedIds(new Set());
-    else setSelectedIds(new Set(bookings.map(b => b.recordId)));
+  const pageSelected = bookings.length > 0 && bookings.every(b => selectedIds.has(b.recordId));
+  const handleSelectPage = () => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      bookings.forEach(b => pageSelected ? next.delete(b.recordId) : next.add(b.recordId));
+      return next;
+    });
+  };
+
+  const [selectingAll, setSelectingAll] = useState(false);
+  const handleSelectAllMatching = async () => {
+    setSelectingAll(true);
+    setError('');
+    try {
+      const { data } = await getBookingIds({ search: debouncedSearchTerm, ...toFilterParams(activeFilters) });
+      setSelectedIds(new Set(data.ids));
+    } catch (err) {
+      setError(err.response?.data?.error || 'Failed to select bookings');
+    } finally {
+      setSelectingAll(false);
+    }
   };
 
   const handleSelectOne = (recordId) => {
@@ -479,26 +327,73 @@ function OldBookings() {
     });
   };
 
+  const bulkFieldDef = EDIT_FIELD_BY_KEY[bulkField];
   const handleBulkApply = async () => {
-    if (!bulkValue || selectedIds.size === 0) return;
+    if (!canApply(bulkFieldDef, bulkValue) || selectedIds.size === 0) return;
+    const count = selectedIds.size.toLocaleString('en-PH');
+    if (bulkValue === '' && !window.confirm(`Clear ${bulkFieldDef.label} on ${count} selected booking(s)?`)) return;
     setBulkLoading(true);
+    setError('');
     try {
-      if (bulkField === 'status') {
-        // Status keeps its own endpoint so Agent-role limits still apply
+      if (user?.role !== 'Admin') {
+        // Agents can only bulk-change status, through the endpoint that limits which ones
         await bulkUpdateStatus({ recordIds: [...selectedIds], status: bulkValue });
       } else {
-        const v = bulkField === 'isPromoHunter' ? bulkValue === 'yes' : bulkValue;
-        await bulkEditBookings({ recordIds: [...selectedIds], fields: { [bulkField]: v } });
+        await bulkEditBookings({ recordIds: [...selectedIds], fields: { [bulkField]: fromEditorValue(bulkFieldDef, bulkValue) } });
       }
       setSelectedIds(new Set());
       setBulkValue('');
       fetchBookings();
     } catch (err) {
-      console.error('Bulk edit failed:', err.response?.data?.error || err.message);
       setError(err.response?.data?.error || 'Failed to bulk edit bookings');
     } finally {
       setBulkLoading(false);
     }
+  };
+
+  // ── Edit a cell in place (Admin) ──────────────────────────────────────────
+  const [cellEdit, setCellEdit] = useState(null); // { field, booking, anchor }
+  const closeCellEdit = useCallback(() => setCellEdit(null), []);
+
+  const handleCellDoubleClick = (e, booking) => {
+    const cell = e.target.closest('td[data-field]');
+    if (user?.role !== 'Admin' || !cell) return;
+    window.getSelection()?.removeAllRanges();
+    setCellEdit({ field: EDIT_FIELD_BY_KEY[cell.dataset.field], booking, anchor: cell.getBoundingClientRect() });
+  };
+
+  const selectedWith = (booking) => user?.role === 'Admin' && selectedIds.has(booking.recordId) ? selectedIds.size : 1;
+
+  const saveCellEdit = async (value, applyToAll) => {
+    const { field, booking } = cellEdit;
+    const v = fromEditorValue(field, value);
+    await bulkEditBookings({ recordIds: applyToAll ? [...selectedIds] : [booking.recordId], fields: { [field.key]: v } });
+    setCellEdit(null);
+    fetchBookings();
+  };
+
+  // Ticking a checkbox or changing a validation dropdown on a selected row offers the
+  // same change to the whole selection. Returns true when it was handled here.
+  const applyToSelection = async (booking, field, value) => {
+    const count = selectedWith(booking);
+    if (count < 2) return false;
+    const { label } = EDIT_FIELD_BY_KEY[field];
+    const shown = typeof value === 'boolean' ? (value ? 'checked' : 'not checked') : value;
+    if (!window.confirm(`Set ${label} to "${shown}" on all ${count.toLocaleString('en-PH')} selected bookings?`)) return true;
+    setError('');
+    try {
+      await bulkEditBookings({ recordIds: [...selectedIds], fields: { [field]: value } });
+      fetchBookings();
+    } catch (err) {
+      setError(err.response?.data?.error || 'Failed to update the selected bookings');
+    }
+    return true;
+  };
+  const handleValidation = async (booking, field, value) => {
+    if (!await applyToSelection(booking, field, value)) handleStatusChange(booking, field, value);
+  };
+  const handleFlag = async (booking, field) => {
+    if (!await applyToSelection(booking, field, !booking[field])) handleFlagToggle(booking, field);
   };
 
   const handleBulkDelete = async () => {
@@ -542,9 +437,7 @@ function OldBookings() {
   };
 
   const handleLoadView = (view) => {
-    setActiveFilters(view.filters);
-    setPage(1);
-    setSelectedIds(new Set());
+    changeFilters(view.filters);
     setShowSavedViews(false);
   };
 
@@ -556,24 +449,6 @@ function OldBookings() {
       console.error('Delete view failed:', err);
     }
   };
-  const openEditFilter = (filter) => {
-    setEditingFilterId(filter.id);
-    setBuilderField(filter.field);
-    setBuilderOperator(filter.operator);
-    const cfg = getFieldConfig(filter.field);
-    if (cfg?.multiSelect) {
-      setBuilderValues(filter.values || (filter.value ? filter.value.split(',') : []));
-      setBuilderValue('');
-    } else {
-      setBuilderValue(filter.value);
-      setBuilderValues([]);
-    }
-    setBuilderDateFrom(cfg?.type === 'range' ? (filter.min ?? '') : (filter.dateFrom || ''));
-    setBuilderDateTo(cfg?.type === 'range' ? (filter.max ?? '') : (filter.dateTo || ''));
-    setShowBuilder(true);
-  };
-  // ── end quick filter system ────────────────────────────────────────────────
-
   const handleDeleteClick = (booking) => {
     setDeleteError('');
     setConfirmDeleteBooking(booking);
@@ -651,6 +526,8 @@ function OldBookings() {
       isPromoHunter: booking.isPromoHunter || false,
       isHighPriority: booking.isHighPriority || false,
       isMetaConversion: booking.isMetaConversion || false,
+      promo: booking.promo || '',
+      companionPhone: booking.companionPhone || '',
       followUpDate: booking.followUpDate || '',
       bookingDate: booking.bookingDate || '',
       bookingTime: (() => {
@@ -749,8 +626,7 @@ function OldBookings() {
     }
   }, []);
 
-  // Toggle the OTS / With-Companion identifier columns for a single row
-  // field is 'isOts' or 'isCompanion'
+  // Toggle one of the checkbox columns for a single row
   const handleFlagToggle = useCallback(async (booking, field) => {
     const key = `${booking.rowNumber}-${field}`;
     const newVal = !booking[field];
@@ -791,8 +667,13 @@ function OldBookings() {
         <div className="page-container">
 
         {/* ── Monday.com-style Quick Filter Bar ──────────────────────── */}
-        <div className="qf-bar">
-
+        <QuickFilterBar
+          fields={filterFields}
+          activeFilters={activeFilters}
+          onChange={changeFilters}
+          resultCount={pagination.total || 0}
+          resultLabel="bookings"
+          renderToolbar={filterButton => (<>
           {/* Quick views — ready-made work queues */}
           <div className="qf-quickviews" role="group" aria-label="Quick views">
             <span className="qf-qv-label">Quick views</span>
@@ -803,7 +684,7 @@ function OldBookings() {
                 <button
                   key={v.key}
                   className={`qf-qv-chip${active ? ' active' : ''}`}
-                  onClick={() => { setActiveFilters(active ? [] : v.filters.map(x => ({ ...x }))); setPage(1); setSelectedIds(new Set()); }}
+                  onClick={() => changeFilters(active ? [] : v.filters.map(x => ({ ...x })))}
                   title={active ? 'Click to clear' : `Show ${v.label.toLowerCase()}`}
                 >
                   {v.label}
@@ -815,14 +696,7 @@ function OldBookings() {
           {/* Toolbar row */}
           <div className="qf-toolbar">
             <div className="qf-left">
-              <button
-                className={`qf-toolbar-btn${showBuilder ? ' active' : ''}`}
-                onClick={() => { if (!showBuilder) { resetBuilder(); setEditingFilterId(null); } setShowBuilder(s => !s); }}
-              >
-                <FiFilter size={14} />
-                <span>Filter</span>
-                {activeFilters.length > 0 && <span className="qf-count-badge">{activeFilters.length}</span>}
-              </button>
+              {filterButton}
               <button className="qf-toolbar-btn" onClick={() => handleColumnSort(sortField)}>
                 {sortDir === 'desc' ? <FiArrowDown size={14} /> : <FiArrowUp size={14} />}
                 <span>{sortDir === 'desc' ? 'Newest first' : 'Oldest first'}</span>
@@ -896,166 +770,8 @@ function OldBookings() {
             </div>
           </div>
 
-          {/* Chips row — always visible */}
-          <div className="qf-chips-row">
-            <span className="qf-quick-label">Quick filters</span>
-            <span className="qf-result-count">Showing {(pagination.total || 0).toLocaleString('en-PH')} bookings</span>
-            <div className="qf-chips">
-              {activeFilters.map(f => (
-                <div key={f.id} className="qf-chip" onClick={() => openEditFilter(f)} title="Click to edit filter">
-                  <span className="qf-chip-field">{f.fieldLabel}</span>
-                  <span className="qf-chip-sep">:</span>
-                  <span className="qf-chip-value">{f.displayValue}</span>
-                  <button className="qf-chip-remove" onClick={e => { e.stopPropagation(); removeFilter(f.id); }} aria-label="Remove filter">
-                    <FiX size={11} />
-                  </button>
-                </div>
-              ))}
-              <button className="qf-add-btn" onClick={() => { resetBuilder(); setEditingFilterId(null); setShowBuilder(true); }}>
-                + Add filter
-              </button>
-            </div>
-            {activeFilters.length > 0 && (
-              <button className="qf-clear-btn" onClick={clearAllFilters}>Clear all</button>
-            )}
-          </div>
-
-          {/* Filter builder — slides open */}
-          {showBuilder && (
-            <div className="qf-builder">
-              <div className="qf-builder-header">
-                <span>{editingFilterId ? 'Edit filter' : 'Add filter'}</span>
-                <button className="qf-builder-close" onClick={() => { setShowBuilder(false); setEditingFilterId(null); resetBuilder(); }} aria-label="Close builder">
-                  <FiX size={15} />
-                </button>
-              </div>
-
-              <div className="qf-builder-body">
-                {/* Field selector */}
-                <div className="qf-builder-row">
-                  <label>Field</label>
-                  <select
-                    value={builderField}
-                    onChange={e => { setBuilderField(e.target.value); setBuilderValue(''); setBuilderValues([]); setChipQuery(''); setBuilderOperator('is'); setBuilderDateFrom(''); setBuilderDateTo(''); }}
-                  >
-                    <option value="">Select field...</option>
-                    {FILTER_FIELDS.map(f => (
-                      <option key={f.key} value={f.key}>{f.fieldLabel}</option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Select field: operator + value chips */}
-                {builderField && getFieldConfig(builderField)?.type === 'select' && (
-                  <>
-                    {!getFieldConfig(builderField)?.single && <div className="qf-builder-row">
-                      <label>Condition</label>
-                      <div className="qf-operator-btns">
-                        {['is', 'is not'].map(op => (
-                          <button key={op} className={`qf-op-btn${builderOperator === op ? ' active' : ''}`} onClick={() => setBuilderOperator(op)}>{op}</button>
-                        ))}
-                      </div>
-                    </div>}
-                    <div className="qf-builder-row">
-                      <label>
-                        Value
-                        {isMultiSelect(builderField) && builderValues.length > 0 && (
-                          <span className="qf-multi-hint"> · {builderValues.length} selected</span>
-                        )}
-                      </label>
-                      <div className="qf-value-col">
-                      {getFieldConfig(builderField).options.length > 15 && (
-                        <input
-                          className="qf-chip-search"
-                          placeholder={`Search ${getFieldConfig(builderField).options.length} options…`}
-                          value={chipQuery}
-                          onChange={e => setChipQuery(e.target.value)}
-                          autoFocus
-                        />
-                      )}
-                      <div className="qf-value-chips">
-                        {getFieldConfig(builderField).options
-                          .filter(opt => !chipQuery || String(opt).toLowerCase().includes(chipQuery.toLowerCase()) || builderValues.includes(opt))
-                          .map(opt => {
-                          const selected = isMultiSelect(builderField)
-                            ? builderValues.includes(opt)
-                            : builderValue === opt;
-                          return (
-                            <button
-                              key={opt}
-                              className={`qf-value-chip${selected ? ' selected' : ''}`}
-                              onClick={() =>
-                                isMultiSelect(builderField)
-                                  ? toggleMultiValue(opt)
-                                  : setBuilderValue(opt)
-                              }
-                            >
-                              {isMultiSelect(builderField) && selected && <span className="qf-chip-tick">✓ </span>}
-                              {opt}
-                            </button>
-                          );
-                        })}
-                      </div>
-                      </div>
-                    </div>
-                  </>
-                )}
-
-                {/* Date preset field: period chips + optional custom date inputs */}
-                {builderField && getFieldConfig(builderField)?.type === 'datepreset' && (
-                  <>
-                    <div className="qf-builder-row">
-                      <label>Period</label>
-                      <div className="qf-value-chips">
-                        {getFieldConfig(builderField).options.map(opt => (
-                          <button
-                            key={opt.value}
-                            className={`qf-value-chip${builderValue === opt.value ? ' selected' : ''}`}
-                            onClick={() => setBuilderValue(opt.value)}
-                          >
-                            {opt.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    {builderValue === 'custom' && (
-                      <div className="qf-builder-row">
-                        <label>Range</label>
-                        <div className="qf-custom-dates">
-                          <input type="date" value={builderDateFrom} onChange={e => setBuilderDateFrom(e.target.value)} max={builderDateTo || undefined} aria-label="Start date" />
-                          <span>to</span>
-                          <input type="date" value={builderDateTo} onChange={e => setBuilderDateTo(e.target.value)} min={builderDateFrom || undefined} aria-label="End date" />
-                        </div>
-                      </div>
-                    )}
-                  </>
-                )}
-
-                {/* Numeric range field (age, price): min and/or max */}
-                {builderField && getFieldConfig(builderField)?.type === 'range' && (
-                  <div className="qf-builder-row">
-                    <label title="Leave one side empty for “at least” / “at most”">Between</label>
-                    <div className="qf-custom-dates">
-                      <input type="number" min="0" placeholder="Min (optional)" value={builderDateFrom} onChange={e => setBuilderDateFrom(e.target.value)} onWheel={e => e.currentTarget.blur()} aria-label="Minimum" />
-                      <span>to</span>
-                      <input type="number" min="0" placeholder="Max (optional)" value={builderDateTo} onChange={e => setBuilderDateTo(e.target.value)} onWheel={e => e.currentTarget.blur()} aria-label="Maximum" />
-                    </div>
-                    {builderDateFrom !== '' && builderDateTo !== '' && Number(builderDateFrom) > Number(builderDateTo) && (
-                      <span className="qf-range-err">Min is larger than max</span>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              <div className="qf-builder-footer">
-                <button className="qf-builder-cancel" onClick={() => { setShowBuilder(false); setEditingFilterId(null); resetBuilder(); }}>Cancel</button>
-                <button className="qf-builder-apply" disabled={!canApplyFilter()} onClick={applyFilter}>
-                  {editingFilterId ? 'Update filter' : 'Apply filter'}
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
+          </>)}
+        />
         {/* ── end Quick Filter Bar ─────────────────────────────────────── */}
 
         {error && <div className="modern-error-message">{error}</div>}
@@ -1063,62 +779,24 @@ function OldBookings() {
         {/* Bulk action bar — pick a field + value, applied to every selected row */}
         {selectedIds.size > 0 && (
           <div className="bulk-action-bar">
-            <span className="bulk-selected-count">{selectedIds.size} selected</span>
+            <span className="bulk-selected-count">{selectedIds.size.toLocaleString('en-PH')} selected</span>
             <select
               className="bulk-status-select"
               value={bulkField}
               onChange={e => { setBulkField(e.target.value); setBulkValue(''); }}
-              title="Field to bulk-edit"
+              title="Column to edit on every selected booking"
             >
-              <option value="status">Status</option>
-              {user?.role === 'Admin' && (
-                <>
-                  <option value="branch">Branch</option>
-                  <option value="agent">Agent</option>
-                  <option value="treatment">Treatment</option>
-                  <option value="paymentMode">Payment Mode</option>
-                  <option value="followUpDate">Follow-up Date</option>
-                  <option value="isPromoHunter">Promo Hunter 🎯</option>
-                </>
-              )}
+              {BOOKING_EDIT_FIELDS
+                .filter(f => user?.role === 'Admin' ? !f.single : f.key === 'status')
+                .map(f => <option key={f.key} value={f.key}>{f.label}</option>)}
             </select>
-            {bulkField === 'followUpDate' ? (
-              <input
-                type="date"
-                className="bulk-status-select"
-                value={bulkValue}
-                onChange={e => setBulkValue(e.target.value)}
-              />
-            ) : bulkField === 'isPromoHunter' ? (
-              <select className="bulk-status-select" value={bulkValue} onChange={e => setBulkValue(e.target.value)}>
-                <option value="">Set value…</option>
-                <option value="yes">🎯 Yes — mark as promo hunter</option>
-                <option value="no">No — clear promo hunter</option>
-              </select>
-            ) : bulkField === 'paymentMode' ? (
-              <input
-                type="text"
-                className="bulk-status-select"
-                placeholder="Payment mode…"
-                value={bulkValue}
-                onChange={e => setBulkValue(e.target.value)}
-              />
-            ) : (
-              <select className="bulk-status-select" value={bulkValue} onChange={e => setBulkValue(e.target.value)}>
-                <option value="">Set value…</option>
-                {(bulkField === 'status' ? cfgOptions.statuses
-                  : bulkField === 'branch' ? cfgOptions.branches
-                  : bulkField === 'agent' ? cfgOptions.agents
-                  : cfgOptions.treatments
-                ).map(s => <option key={s} value={s}>{s}</option>)}
-              </select>
-            )}
+            <BookingFieldInput key={bulkField} field={bulkFieldDef} value={bulkValue} onChange={setBulkValue} lists={editLists} className="bulk-status-select" onEnter={handleBulkApply} />
             <button
               className="btn btn-primary btn-sm"
               onClick={handleBulkApply}
-              disabled={!bulkValue || bulkLoading}
+              disabled={!canApply(bulkFieldDef, bulkValue) || bulkLoading}
             >
-              {bulkLoading ? 'Updating…' : 'Apply'}
+              {bulkLoading ? 'Updating…' : bulkValue === '' && bulkFieldDef.clearable ? 'Clear value' : `Apply to ${selectedIds.size.toLocaleString('en-PH')}`}
             </button>
             {user?.role === 'Admin' && (
               <button
@@ -1134,9 +812,27 @@ function OldBookings() {
               className="btn btn-secondary btn-sm"
               onClick={() => setSelectedIds(new Set())}
             >
-              Clear
+              Deselect
             </button>
+            {pagination.total > selectedIds.size && selectedIds.size < MAX_SELECT && (
+              <button className="bulk-select-all" onClick={handleSelectAllMatching} disabled={selectingAll}>
+                {selectingAll ? 'Selecting…'
+                  : pagination.total > MAX_SELECT ? `Select the first ${MAX_SELECT.toLocaleString('en-PH')} of ${pagination.total.toLocaleString('en-PH')} matching`
+                  : `Select all ${pagination.total.toLocaleString('en-PH')} matching bookings`}
+              </button>
+            )}
+            {user?.role === 'Admin' && <span className="bulk-tip">Tip: double-click any cell in a selected row to change it on all of them.</span>}
           </div>
+        )}
+
+        {cellEdit && (
+          <CellEditor
+            {...cellEdit}
+            selectedCount={selectedWith(cellEdit.booking)}
+            lists={editLists}
+            onSave={saveCellEdit}
+            onClose={closeCellEdit}
+          />
         )}
 
         {loading ? (
@@ -1155,9 +851,9 @@ function OldBookings() {
                       <th className="checkbox-col">
                         <input
                           type="checkbox"
-                          checked={bookings.length > 0 && selectedIds.size === bookings.length}
-                          onChange={handleSelectAll}
-                          title="Select all"
+                          checked={pageSelected}
+                          onChange={handleSelectPage}
+                          title="Select every booking on this page"
                         />
                       </th>
                       <th>Actions</th>
@@ -1186,6 +882,7 @@ function OldBookings() {
                       </th>
                       <th>Gender</th>
                       <th>Treatment</th>
+                      <th>Promo</th>
                       <th>Treatment Area</th>
                       <th>Freebie</th>
                       <th>Companion Treatment</th>
@@ -1200,12 +897,15 @@ function OldBookings() {
                       <th>Ad Interacted</th>
                       <th>Companion First Name</th>
                       <th>Companion Last Name</th>
+                      <th>Companion Number</th>
                       <th>Companion Age</th>
                       <th>Companion Gender</th>
                       <th>Companion Freebie</th>
                       <th>Companion Area</th>
                       <th className="validation-col-header">OTS</th>
                       <th className="validation-col-header">With Companion</th>
+                      <th className="validation-col-header" title="Checked = the agent entered the wrong ad ID">Ad ID Status</th>
+                      <th className="validation-col-header">Meta Conversion</th>
                       {user?.role === 'Admin' && <th className="validation-col-header">Underage Status</th>}
                       {user?.role === 'Admin' && <th className="validation-col-header">Double Booking Status</th>}
                       {user?.role === 'Admin' && <th className="validation-col-header" title="Checked bookings are excluded from agent arrivals / arrival rate">Cancel Validation</th>}
@@ -1214,7 +914,7 @@ function OldBookings() {
                   </thead>
                   <tbody>
                     {bookings.map((booking, index) => (
-                      <tr key={index} className={[
+                      <tr key={booking.recordId} onDoubleClick={e => handleCellDoubleClick(e, booking)} className={[
                         booking.isPromoHunter ? 'promo-hunter-row' : '',
                         selectedIds.has(booking.recordId) ? 'row-selected' : ''
                       ].filter(Boolean).join(' ')}>
@@ -1244,12 +944,12 @@ function OldBookings() {
                         <td className="id-flags-cell">
                           {booking.isPromoHunter     && <span className="id-badge id-promo" title="Promo Hunter">🎯</span>}
                           {booking.isOts            && <span className="id-badge id-ots"  title="On-the-spot">OTS</span>}
-                          {booking.isAdId            && <span className="id-badge id-adid" title="Ad ID">AD</span>}
+                          {booking.isAdId            && <span className="id-badge id-adid" title="Ad ID entered incorrectly">AD ✕</span>}
                           {booking.isHighPriority    && <span className="id-badge id-hp"   title="High Priority">HP</span>}
                           {booking.isCompanion       && <span className="id-badge id-comp" title="Companion">CO</span>}
                           {booking.isMetaConversion  && <span className="id-badge id-meta" title="Meta Conversion">MC</span>}
                         </td>
-                        <td>
+                        <td data-field="date">
                           <div style={{whiteSpace: 'nowrap'}}>
                             {booking.date ? (
                               <>
@@ -1263,7 +963,7 @@ function OldBookings() {
                             ) : '-'}
                           </div>
                         </td>
-                        <td>
+                        <td data-field="bookingDate">
                           <div style={{whiteSpace: 'nowrap'}}>
                             {booking.bookingDate ? (
                               <>
@@ -1277,62 +977,56 @@ function OldBookings() {
                             ) : '-'}
                           </div>
                         </td>
-                        <td>{booking.branch || '-'}</td>
-                        <td>
+                        <td data-field="branch">{booking.branch || '-'}</td>
+                        <td data-field="status">
                           <span className={getStatusClass(booking.status)}>
                             {booking.status || 'N/A'}
                           </span>
                         </td>
-                        <td>{booking.firstName || '-'}</td>
-                        <td>{booking.lastName || '-'}</td>
-                        <td>{booking.age || '-'}</td>
-                        <td>{booking.gender || '-'}</td>
-                        <td>{booking.treatment || '-'}</td>
-                        <td>{booking.area || '-'}</td>
-                        <td>{booking.freebie || '-'}</td>
-                        <td>{booking.companionTreatment || '-'}</td>
-                        {user?.role !== 'Agent' && <td><strong>₱{typeof booking.totalPrice === 'number' ? booking.totalPrice.toFixed(2) : (parseFloat(booking.totalPrice) || 0).toFixed(2)}</strong></td>}
-                        <td>{booking.paymentMode || '-'}</td>
-                        <td>{booking.phone || '-'}</td>
-                        <td>{booking.socialMedia || '-'}</td>
-                        <td>{booking.email || '-'}</td>
-                        <td>{booking.agent || '-'}</td>
-                        <td><span className="booking-details-cell" title={booking.bookingDetails || ''}>{booking.bookingDetails ? (booking.bookingDetails.length > 30 ? booking.bookingDetails.substring(0, 30) + '...' : booking.bookingDetails) : '-'}</span></td>
-                        <td><span className="booking-details-cell" title={booking.remarks || ''}>{booking.remarks ? (booking.remarks.length > 30 ? booking.remarks.substring(0, 30) + '...' : booking.remarks) : '-'}</span></td>
-                        <td>{booking.adInteracted || '-'}</td>
-                        <td>{booking.companionFirstName || '-'}</td>
-                        <td>{booking.companionLastName || '-'}</td>
-                        <td>{booking.companionAge || '-'}</td>
-                        <td>{booking.companionGender || '-'}</td>
-                        <td>{booking.companionFreebie || '-'}</td>
-                        <td>{booking.companionArea || '-'}</td>
-                        <td className="validation-cell">
-                          <input
-                            type="checkbox"
-                            className="flag-checkbox"
-                            checked={!!booking.isOts}
-                            disabled={!!validationUpdating[`${booking.rowNumber}-isOts`]}
-                            onChange={() => handleFlagToggle(booking, 'isOts')}
-                            title="OTS (On-The-Spot)"
-                          />
-                        </td>
-                        <td className="validation-cell">
-                          <input
-                            type="checkbox"
-                            className="flag-checkbox"
-                            checked={!!booking.isCompanion}
-                            disabled={!!validationUpdating[`${booking.rowNumber}-isCompanion`]}
-                            onChange={() => handleFlagToggle(booking, 'isCompanion')}
-                            title="With Companion"
-                          />
-                        </td>
+                        <td data-field="firstName">{booking.firstName || '-'}</td>
+                        <td data-field="lastName">{booking.lastName || '-'}</td>
+                        <td data-field="age">{booking.age || '-'}</td>
+                        <td data-field="gender">{booking.gender || '-'}</td>
+                        <td data-field="treatment">{booking.treatment || '-'}</td>
+                        <td data-field="promo">{booking.promo || '-'}</td>
+                        <td data-field="area">{booking.area || '-'}</td>
+                        <td data-field="freebie">{booking.freebie || '-'}</td>
+                        <td data-field="companionTreatment">{booking.companionTreatment || '-'}</td>
+                        {user?.role !== 'Agent' && <td data-field="totalPrice"><strong>₱{typeof booking.totalPrice === 'number' ? booking.totalPrice.toFixed(2) : (parseFloat(booking.totalPrice) || 0).toFixed(2)}</strong></td>}
+                        <td data-field="paymentMode">{booking.paymentMode || '-'}</td>
+                        <td data-field="phone">{booking.phone || '-'}</td>
+                        <td data-field="socialMedia">{booking.socialMedia || '-'}</td>
+                        <td data-field="email">{booking.email || '-'}</td>
+                        <td data-field="agent">{booking.agent || '-'}</td>
+                        <td data-field="bookingDetails"><span className="booking-details-cell" title={booking.bookingDetails || ''}>{booking.bookingDetails ? (booking.bookingDetails.length > 30 ? booking.bookingDetails.substring(0, 30) + '...' : booking.bookingDetails) : '-'}</span></td>
+                        <td data-field="remarks"><span className="booking-details-cell" title={booking.remarks || ''}>{booking.remarks ? (booking.remarks.length > 30 ? booking.remarks.substring(0, 30) + '...' : booking.remarks) : '-'}</span></td>
+                        <td data-field="adInteracted">{booking.adInteracted || '-'}</td>
+                        <td data-field="companionFirstName">{booking.companionFirstName || '-'}</td>
+                        <td data-field="companionLastName">{booking.companionLastName || '-'}</td>
+                        <td data-field="companionPhone">{booking.companionPhone || '-'}</td>
+                        <td data-field="companionAge">{booking.companionAge || '-'}</td>
+                        <td data-field="companionGender">{booking.companionGender || '-'}</td>
+                        <td data-field="companionFreebie">{booking.companionFreebie || '-'}</td>
+                        <td data-field="companionArea">{booking.companionArea || '-'}</td>
+                        {FLAG_COLUMNS.map(([key, title]) => (
+                          <td key={key} className="validation-cell">
+                            <input
+                              type="checkbox"
+                              className="flag-checkbox"
+                              checked={!!booking[key]}
+                              disabled={!!validationUpdating[`${booking.rowNumber}-${key}`]}
+                              onChange={() => handleFlag(booking, key)}
+                              title={title}
+                            />
+                          </td>
+                        ))}
                         {user?.role === 'Admin' && (
                           <td className="validation-cell">
                             <select
                               className={`val-status-select val-${(booking.underageStatus || 'Approved').toLowerCase()}`}
                               value={booking.underageStatus || 'Approved'}
                               disabled={!!validationUpdating[`${booking.rowNumber}-underageStatus`]}
-                              onChange={e => handleStatusChange(booking, 'underageStatus', e.target.value)}
+                              onChange={e => handleValidation(booking, 'underageStatus', e.target.value)}
                               title="Underage Status — Pending or Rejected excludes this booking from reports"
                             >
                               <option value="Approved">✓ Approved</option>
@@ -1347,7 +1041,7 @@ function OldBookings() {
                               className={`val-status-select val-${(booking.dbStatus || 'Approved').toLowerCase()}`}
                               value={booking.dbStatus || 'Approved'}
                               disabled={!!validationUpdating[`${booking.rowNumber}-dbStatus`]}
-                              onChange={e => handleStatusChange(booking, 'dbStatus', e.target.value)}
+                              onChange={e => handleValidation(booking, 'dbStatus', e.target.value)}
                               title="Double Booking Status — Pending or Rejected excludes this booking from reports"
                             >
                               <option value="Approved">✓ Approved</option>
@@ -1363,7 +1057,7 @@ function OldBookings() {
                               className="flag-checkbox"
                               checked={!!booking.cancelValidation}
                               disabled={!!validationUpdating[`${booking.rowNumber}-cancelValidation`]}
-                              onChange={() => handleStatusChange(booking, 'cancelValidation', !booking.cancelValidation)}
+                              onChange={() => handleValidation(booking, 'cancelValidation', !booking.cancelValidation)}
                               title="Cancel Validation — checked bookings are excluded from agent arrivals / arrival rate"
                             />
                           </td>
@@ -1457,6 +1151,10 @@ function OldBookings() {
                             <span className="value">{booking.treatment || '-'}</span>
                           </div>
                           <div className="card-info-item">
+                            <span className="label">Promo:</span>
+                            <span className="value">{booking.promo || '-'}</span>
+                          </div>
+                          <div className="card-info-item">
                             <span className="label">Treatment Area:</span>
                             <span className="value">{booking.area || '-'}</span>
                           </div>
@@ -1496,6 +1194,10 @@ function OldBookings() {
                               <span className="value">{booking.companionFirstName} {booking.companionLastName}</span>
                             </div>
                             <div className="card-info-item">
+                              <span className="label">Number:</span>
+                              <span className="value">{booking.companionPhone || '-'}</span>
+                            </div>
+                            <div className="card-info-item">
                               <span className="label">Age:</span>
                               <span className="value">{booking.companionAge || '-'}</span>
                             </div>
@@ -1519,12 +1221,12 @@ function OldBookings() {
                         </div>
                       )}
 
-                      {(booking.isOts || booking.isAdId || booking.isCompanion || booking.isHighPriority) && (
+                      {(booking.isOts || booking.isAdId || booking.isCompanion || booking.isHighPriority || booking.isMetaConversion) && (
                         <div className="card-section">
                           <h4>Identifiers</h4>
                           <div style={{display:'flex',gap:'8px',flexWrap:'wrap'}}>
                             {booking.isOts           && <span className="id-badge id-ots" >OTS</span>}
-                            {booking.isAdId          && <span className="id-badge id-adid">Ad ID</span>}
+                            {booking.isAdId          && <span className="id-badge id-adid">Ad ID incorrect</span>}
                             {booking.isCompanion     && <span className="id-badge id-comp">Companion</span>}
                             {booking.isHighPriority  && <span className="id-badge id-hp"  >High Priority</span>}
                             {booking.isMetaConversion && <span className="id-badge id-meta">Meta Conv.</span>}
@@ -1565,6 +1267,9 @@ function OldBookings() {
               
               <span className="pagination-info">
                 Page {page} of {pagination.totalPages} • {pagination.total} total bookings
+                <select className="page-size-select" value={limit} onChange={e => { setLimit(Number(e.target.value)); setPage(1); }} aria-label="Bookings per page">
+                  {[50, 100, 200].map(n => <option key={n} value={n}>{n} per page</option>)}
+                </select>
               </span>
               
               <button
@@ -1808,6 +1513,20 @@ function OldBookings() {
                   </div>
 
                   <div className="form-group">
+                    <label>Promo</label>
+                    <input
+                      type="text"
+                      name="promo"
+                      value={editFormData.promo}
+                      onChange={handleEditFormChange}
+                      list="edit-promo-list"
+                      maxLength={200}
+                      placeholder="e.g. Buy1 Get1"
+                    />
+                    <datalist id="edit-promo-list">{promos.map(p => <option key={p} value={p} />)}</datalist>
+                  </div>
+
+                  <div className="form-group">
                     <label>Treatment Area</label>
                     <input
                       type="text"
@@ -1925,7 +1644,7 @@ function OldBookings() {
                       </label>
                       <label style={{display:'flex',alignItems:'center',gap:'8px',cursor:'pointer',fontSize:'14px'}}>
                         <input type="checkbox" name="isAdId" checked={!!editFormData.isAdId} onChange={handleEditFormChange} />
-                        Ad ID
+                        Ad ID Status (incorrect)
                       </label>
                       <label style={{display:'flex',alignItems:'center',gap:'8px',cursor:'pointer',fontSize:'14px'}}>
                         <input type="checkbox" name="isCompanion" checked={!!editFormData.isCompanion} onChange={handleEditFormChange} />
@@ -1953,6 +1672,17 @@ function OldBookings() {
                       name="followUpDate"
                       value={editFormData.followUpDate || ''}
                       onChange={handleEditFormChange}
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <label>Companion Number</label>
+                    <input
+                      type="tel"
+                      name="companionPhone"
+                      value={editFormData.companionPhone}
+                      onChange={handleEditFormChange}
+                      placeholder="Optional"
                     />
                   </div>
 

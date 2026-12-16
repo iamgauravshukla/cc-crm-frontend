@@ -5,11 +5,15 @@ import Chart from 'react-apexcharts';
 import Sidebar from '../components/Sidebar';
 import Loader from '../components/Loader';
 import QuickFilterBar from '../components/QuickFilterBar';
+import AdResults from '../components/AdResults';
 import { useTheme } from '../context/ThemeContext';
 import { useConfig } from '../hooks/useConfig';
 import { FiTrendingUp, FiDollarSign, FiBarChart2, FiUsers, FiRepeat, FiHome, FiPackage, FiCreditCard, FiUserCheck, FiPieChart, FiCalendar, FiTarget, FiAward, FiActivity, FiFilter } from 'react-icons/fi';
 import './Analytics.css';
 import { pesoShort } from '../utils/format';
+import { toFilterParams } from '../utils/bookingFilters';
+
+const formatDay = (d) => new Date(`${d}T00:00:00`).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' });
 
 function Analytics() {
   const navigate = useNavigate();
@@ -99,10 +103,8 @@ function Analytics() {
 
   const fetchAnalytics = useCallback(async () => {
     // Derive params from active filters
-    const branchFilter    = activeFilters.find(f => f.field === 'branch');
     const dateFilter      = activeFilters.find(f => f.field === 'dateRange');
 
-    const selectedBranch  = branchFilter?.value || 'All';
     const selectedRange   = dateFilter?.value || 'year';
     const customStartDate = dateFilter?.dateFrom || '';
     const customEndDate   = dateFilter?.dateTo   || '';
@@ -112,7 +114,7 @@ function Analytics() {
     try {
       setLoading(true);
       setError('');
-      const params = { branch: selectedBranch };
+      const params = toFilterParams(activeFilters);
       if (selectedRange === 'custom' && customStartDate && customEndDate) {
         params.startDate = customStartDate;
         params.endDate   = customEndDate;
@@ -159,8 +161,9 @@ function Analytics() {
   }
 
   const { overview, branchPerformance, treatmentAnalysis, revenueAnalysis,
-          agentPerformance, demographicAnalysis, timeSeriesData, marketingChannels,
-          previousOverview, funnelData, dayOfWeekData, insights } = analytics;
+          agentPerformance, demographicAnalysis, timeSeriesData, adResults,
+          previousOverview, funnelData, dayOfWeekData, insights, period } = analytics;
+  const treatmentByRevenue = analytics.treatmentByRevenue || treatmentAnalysis;
 
   // Period-over-period deltas (null = no comparison available)
   const delta = (curr, prev) => prev > 0 ? +((curr - prev) / prev * 100).toFixed(1) : null;
@@ -172,7 +175,6 @@ function Analytics() {
 
   // Derive display values from active filters
   const dateFilter      = activeFilters.find(f => f.field === 'dateRange');
-  const selectedBranch  = activeFilters.find(f => f.field === 'branch')?.value || 'All';
   const selectedRange   = dateFilter?.value || 'year';
   const customStartDate = dateFilter?.dateFrom || '';
   const customEndDate   = dateFilter?.dateTo   || '';
@@ -199,7 +201,7 @@ function Analytics() {
       <header className="analytics-header">
         <div className="header-title-row">
           <h1><FiBarChart2 /> Analytics Overview</h1>
-          <span className="range-badge">{rangeDaysLabel}</span>
+          <span className="range-badge">{rangeDaysLabel}{period && ` · ${formatDay(period.from)} – ${formatDay(period.to)}`}</span>
         </div>
         <QuickFilterBar
           fields={ANALYTICS_FILTER_FIELDS}
@@ -261,6 +263,7 @@ function Analytics() {
             <div className="stat-content">
               <p className="stat-label">Repeat Customer Rate</p>
               <h3>{overview.repeatCustomerRate}%</h3>
+              <span className="stat-note">booked more than once in this period</span>
             </div>
           </div>
         </section>
@@ -311,6 +314,10 @@ function Analytics() {
                   <span className="fsr-val green">{funnelData.bought.toLocaleString('en-PH')} <small>({funnelData.arrived > 0 ? (funnelData.bought / funnelData.arrived * 100).toFixed(1) : 0}% of arrived)</small></span>
                 </div>
                 <div className="funnel-stat-row">
+                  <span className="fsr-label">Comeback &amp; bought <small>(not in the funnel)</small></span>
+                  <span className="fsr-val green">{(funnelData.comeback ?? 0).toLocaleString('en-PH')}</span>
+                </div>
+                <div className="funnel-stat-row">
                   <span className="fsr-label">Cancelled</span>
                   <span className="fsr-val red">{funnelData.cancelled.toLocaleString('en-PH')}</span>
                 </div>
@@ -323,8 +330,8 @@ function Analytics() {
           </section>
         )}
 
-        {/* Branch Performance (only show when All is selected) */}
-        {selectedBranch === 'All' && branchPerformance.length > 0 && (
+        {/* Branch Performance (a comparison, so only with more than one branch) */}
+        {branchPerformance.length > 1 && (
           <section className="chart-section">
             <h2><FiHome style={{marginRight: '8px', verticalAlign: 'middle'}} /> Branch Performance</h2>
 
@@ -364,7 +371,7 @@ function Analytics() {
                   grid: { strokeDashArray: 4, borderColor: isDarkMode ? '#334155' : '#e5e7eb' }
                 }}
                 series={[
-                  { name: 'Bookings', data: branchPerformance.map(b => b.bookings) },
+                  { name: 'Bookings', data: branchPerformance.map(b => b.totalBookings) },
                   { name: 'Revenue (₱)', data: branchPerformance.map(b => b.revenue) }
                 ]}
                 type="bar"
@@ -437,7 +444,7 @@ function Analytics() {
                   plotOptions: { bar: { borderRadius: 6, horizontal: true } },
                   colors: ['#10B981'],
                   xaxis: { 
-                    categories: treatmentAnalysis.slice(0, 10).map(t => t.name),
+                    categories: treatmentByRevenue.slice(0, 10).map(t => t.name),
                     title: { text: 'Revenue (₱)', style: { color: isDarkMode ? '#cbd5e1' : '#64748b' } },
                     labels: { formatter: (val) => `₱${Number(val).toLocaleString('en-PH')}`, style: { colors: isDarkMode ? '#cbd5e1' : '#64748b' } }
                   },
@@ -445,7 +452,7 @@ function Analytics() {
                   dataLabels: { enabled: false },
                   grid: { strokeDashArray: 4, borderColor: isDarkMode ? '#334155' : '#e5e7eb' }
                 }}
-                series={[{ name: 'Revenue', data: treatmentAnalysis.slice(0, 10).map(t => t.revenue) }]}
+                series={[{ name: 'Revenue', data: treatmentByRevenue.slice(0, 10).map(t => t.revenue) }]}
                 type="bar"
                 height={350}
               />
@@ -487,7 +494,7 @@ function Analytics() {
                   chart: { ...getChartTheme().chart, type: 'bar', toolbar: { show: false } },
                   plotOptions: { bar: { borderRadius: 8, columnWidth: '60%', dataLabels: { position: 'top' } } },
                   colors: ['#F59E0B'],
-                  xaxis: { categories: revenueAnalysis.byPriceRange.map(p => p.range) },
+                  xaxis: { categories: revenueAnalysis.byPriceRange.map(p => p.range), title: { text: 'Price (₱)', style: { color: isDarkMode ? '#cbd5e1' : '#64748b' } }, labels: { rotate: -45, style: { fontSize: '11px', colors: isDarkMode ? '#cbd5e1' : '#64748b' } } },
                   yaxis: { title: { text: 'Bookings', style: { color: isDarkMode ? '#cbd5e1' : '#64748b' } } },
                   dataLabels: { enabled: true, offsetY: -20, style: { fontSize: '11px', colors: [isDarkMode ? '#cbd5e1' : '#64748b'] } },
                   grid: { strokeDashArray: 4, borderColor: isDarkMode ? '#334155' : '#e5e7eb' }
@@ -706,53 +713,11 @@ function Analytics() {
           </section>
         )}
 
-        {/* Marketing Channels */}
-        {marketingChannels.length > 0 && (
+        {/* Booking sources and ads */}
+        {adResults?.sources.length > 0 && (
           <section className="chart-section">
-            <h2><FiActivity style={{marginRight: '8px', verticalAlign: 'middle'}} /> Marketing Channel Performance</h2>
-            <div className="chart-grid">
-              <div className="chart-container">
-                <h3>Bookings by Channel</h3>
-                <Chart
-                  options={{
-                    ...getChartTheme(),
-                    chart: { ...getChartTheme().chart, type: 'bar', toolbar: { show: false } },
-                    plotOptions: { bar: { borderRadius: 6, horizontal: true } },
-                    colors: ['#1e40af'],
-                    xaxis: { 
-                      categories: marketingChannels.slice(0, 10).map(m => m.channel),
-                      labels: { style: { colors: isDarkMode ? '#cbd5e1' : '#64748b' } }
-                    },
-                    dataLabels: { enabled: true, style: { fontSize: '11px', colors: ['#fff'] } },
-                    grid: { strokeDashArray: 4, borderColor: isDarkMode ? '#334155' : '#e5e7eb' }
-                  }}
-                  series={[{ name: 'Bookings', data: marketingChannels.slice(0, 10).map(m => m.bookings) }]}
-                  type="bar"
-                  height={340}
-                />
-              </div>
-              <div className="chart-container">
-                <h3>Revenue by Channel</h3>
-                <Chart
-                  options={{
-                    ...getChartTheme(),
-                    chart: { ...getChartTheme().chart, type: 'bar', toolbar: { show: false } },
-                    plotOptions: { bar: { borderRadius: 6, horizontal: true } },
-                    colors: ['#10B981'],
-                    xaxis: { 
-                      categories: marketingChannels.slice(0, 10).map(m => m.channel),
-                      labels: { formatter: pesoShort, style: { colors: isDarkMode ? '#cbd5e1' : '#64748b' } }
-                    },
-                    tooltip: { y: { formatter: (val) => `₱${Number(val).toLocaleString('en-PH')}` } },
-                    dataLabels: { enabled: false },
-                    grid: { strokeDashArray: 4, borderColor: isDarkMode ? '#334155' : '#e5e7eb' }
-                  }}
-                  series={[{ name: 'Revenue', data: marketingChannels.slice(0, 10).map(m => m.revenue) }]}
-                  type="bar"
-                  height={340}
-                />
-              </div>
-            </div>
+            <h2><FiActivity style={{marginRight: '8px', verticalAlign: 'middle'}} /> Ads &amp; Booking Sources</h2>
+            <AdResults data={adResults} />
           </section>
         )}
       </div>

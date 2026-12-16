@@ -22,5 +22,5 @@ export function useFilterOptions() {
   }, []);
 
   const pick = (key) => (data && data[key] && data[key].length ? data[key] : (cfg[key] || []));
-  return { branches: pick('branches'), statuses: pick('statuses'), agents: pick('agents'), treatments: cfg.treatments || [] };
+  return { branches: pick('branches'), statuses: pick('statuses'), agents: pick('agents'), treatments: pick('treatments'), promos: pick('promos') };
 }

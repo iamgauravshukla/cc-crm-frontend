@@ -455,3 +455,13 @@ body.sidebar-collapsed .kanban-main {
 /* ── Spin animation ──────────────────────────────────────────────────────── */
 .spin { animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Filters ─────────────────────────────────────────────────────────────── */
+.kanban-filters { padding: 12px 24px 0; flex-shrink: 0; }
+.kanban-filters .qf-bar { margin-bottom: 0; }
+.kanban-filters .qf-builder { max-height: 45vh; overflow-y: auto; }
+
+/* Pill text was too dark to read on the dark theme */
+[data-theme='dark'] .card-meta-item.price  { color: #4ade80; }
+[data-theme='dark'] .card-meta-item.branch { color: #c4b5fd; }
+[data-theme='dark'] .card-meta-item.time   { color: #7dd3fc; }

@@ -7,6 +7,8 @@ import QuickFilterBar from '../components/QuickFilterBar';
 import { useTheme } from '../context/ThemeContext';
 import { FiTrendingUp, FiDollarSign, FiUsers, FiAward, FiPercent, FiTarget, FiBarChart2, FiX, FiMaximize2 } from 'react-icons/fi';
 import { pesoShort } from '../utils/format';
+import { useBookingFilterFields } from '../hooks/useBookingFilterFields';
+import { toFilterParams } from '../utils/bookingFilters';
 
 // Status → colour, mirroring the Monday per-agent charts.
 const STATUS_COLORS = {
@@ -24,6 +26,22 @@ const STATUS_COLORS = {
 };
 const statusColor = (label) => STATUS_COLORS[label] || '#A78BFA';
 
+// Cancel Validation, Underage and Double Booking are not offered as filters here: this
+// report only ever counts approved bookings that are not ticked under Cancel Validation.
+const PAGE_FIELDS = [{
+  key: 'dateRange',
+  fieldLabel: 'Date Range',
+  type: 'datepreset',
+  options: [
+    { value: '7',      label: 'Last 7 Days' },
+    { value: '15',     label: 'Last 15 Days' },
+    { value: '30',     label: 'Last 30 Days' },
+    { value: '60',     label: 'Last 60 Days' },
+    { value: '90',     label: 'Last 90 Days' },
+    { value: 'custom', label: 'Custom Range' },
+  ],
+}];
+
 function AgentPerformance() {
   const [loading, setLoading] = useState(true);
   const [performanceData, setPerformanceData] = useState(null);
@@ -37,35 +55,13 @@ function AgentPerformance() {
 
   // Derived from activeFilters
   const dateFilter   = activeFilters.find(f => f.field === 'dateRange');
-  const agentFilter  = activeFilters.find(f => f.field === 'agent');
   const dateValue    = dateFilter?.value || '30';
   const customStart  = dateFilter?.dateFrom || '';
   const customEnd    = dateFilter?.dateTo   || '';
-  const selectedAgent = agentFilter?.value || 'All';
+  const { cf }       = toFilterParams(activeFilters);
 
-  // Dynamic filter fields — agent options populated once data loads
-  const agentFilterFields = [
-    {
-      key: 'dateRange',
-      fieldLabel: 'Date Range',
-      type: 'datepreset',
-      options: [
-        { value: '7',      label: 'Last 7 Days' },
-        { value: '15',     label: 'Last 15 Days' },
-        { value: '30',     label: 'Last 30 Days' },
-        { value: '60',     label: 'Last 60 Days' },
-        { value: '90',     label: 'Last 90 Days' },
-        { value: 'custom', label: 'Custom Range' },
-      ],
-    },
-    {
-      key: 'agent',
-      fieldLabel: 'Agent',
-      type: 'select',
-      options: performanceData ? performanceData.agents.map(a => a.name).sort() : [],
-    },
-  ];
-  
+  const filterFields = useBookingFilterFields({ extra: PAGE_FIELDS, exclude: ['appointmentDate', 'cancelValidation', 'underageStatus', 'dbStatus'] });
+
   // Use theme context for reactive theme detection
   const { theme } = useTheme();
   const isDarkMode = theme === 'dark';
@@ -74,7 +70,7 @@ function AgentPerformance() {
     if (dateValue === 'custom' && (!customStart || !customEnd)) return;
     try {
       setLoading(true);
-      const params = {};
+      const params = { cf };
       if (dateValue === 'custom' && customStart && customEnd) {
         params.startDate = customStart;
         params.endDate   = customEnd;
@@ -88,7 +84,7 @@ function AgentPerformance() {
     } finally {
       setLoading(false);
     }
-  }, [dateValue, customStart, customEnd]);
+  }, [dateValue, customStart, customEnd, cf]);
 
   useEffect(() => {
     fetchPerformanceData();
@@ -99,7 +95,7 @@ function AgentPerformance() {
     if (modalDrill?.status === status) { setModalDrill(null); return; } // toggle off
     setModalDrill({ status, bookings: [], loading: true });
     try {
-      const params = { agent: agentName, status };
+      const params = { agent: agentName, status, cf };
       if (dateValue === 'custom' && customStart && customEnd) {
         params.startDate = customStart;
         params.endDate   = customEnd;
@@ -119,9 +115,7 @@ function AgentPerformance() {
 
   const getFilteredAgents = () => {
     if (!performanceData) return [];
-    const real = performanceData.agents.filter(a => !PLACEHOLDER_AGENTS.has((a.name || '').toLowerCase().trim()));
-    if (selectedAgent === 'All') return real;
-    return real.filter(a => a.name === selectedAgent);
+    return performanceData.agents.filter(a => !PLACEHOLDER_AGENTS.has((a.name || '').toLowerCase().trim()));
   };
 
   const getSortedAgents = () => {
@@ -387,7 +381,7 @@ function AgentPerformance() {
               )}
             </div>
             <QuickFilterBar
-              fields={agentFilterFields}
+              fields={filterFields}
               activeFilters={activeFilters}
               onChange={setActiveFilters}
               resultCount={performanceData ? getFilteredAgents().length : undefined}

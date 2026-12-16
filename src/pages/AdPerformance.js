@@ -7,7 +7,21 @@ import { useTheme } from '../context/ThemeContext';
 import { getAdPerformance } from '../services/api';
 import { FiSearch, FiTrendingUp, FiDollarSign, FiMapPin, FiTag } from 'react-icons/fi';
 import QuickFilterBar from '../components/QuickFilterBar';
-import { useConfig } from '../hooks/useConfig';
+import { useBookingFilterFields } from '../hooks/useBookingFilterFields';
+import { toFilterParams } from '../utils/bookingFilters';
+
+const PAGE_FIELDS = [{
+  key: 'dateRange',
+  fieldLabel: 'Date Range',
+  type: 'datepreset',
+  options: [
+    { value: '7',      label: 'Last 7 Days' },
+    { value: '30',     label: 'Last 30 Days' },
+    { value: '60',     label: 'Last 60 Days' },
+    { value: '90',     label: 'Last 90 Days' },
+    { value: 'custom', label: 'Custom Range' },
+  ],
+}];
 
 function AdPerformance() {
   const navigate = useNavigate();
@@ -25,31 +39,8 @@ function AdPerformance() {
   const [adIdSearch, setAdIdSearch] = useState('');
   const itemsPerPage = 12;
 
-  // Branch options come from the Config page so new branches (e.g. TBF) appear automatically
-  const { options: cfgOptions } = useConfig();
+  const filterFields = useBookingFilterFields({ extra: PAGE_FIELDS, exclude: ['appointmentDate'] });
 
-  const AD_FILTER_FIELDS = [
-    {
-      key: 'branch',
-      fieldLabel: 'Wellness Center',
-      type: 'select',
-      multiSelect: true,
-      options: cfgOptions.branches,
-    },
-    {
-      key: 'dateRange',
-      fieldLabel: 'Date Range',
-      type: 'datepreset',
-      options: [
-        { value: '7',      label: 'Last 7 Days' },
-        { value: '30',     label: 'Last 30 Days' },
-        { value: '60',     label: 'Last 60 Days' },
-        { value: '90',     label: 'Last 90 Days' },
-        { value: 'custom', label: 'Custom Range' },
-      ],
-    },
-  ];
-  
   // Use theme context for reactive theme detection
   const { theme } = useTheme();
   const isDarkMode = theme === 'dark';
@@ -65,25 +56,22 @@ function AdPerformance() {
 
   const fetchAdPerformance = useCallback(async () => {
     const dateFilter  = activeFilters.find(f => f.field === 'dateRange');
-    const branchFilter = activeFilters.find(f => f.field === 'branch');
     const dateValue   = dateFilter?.value || '30';
     const customStart = dateFilter?.dateFrom || '';
     const customEnd   = dateFilter?.dateTo   || '';
-    const branch      = branchFilter?.value  || 'All';
 
     if (dateValue === 'custom' && (!customStart || !customEnd)) return;
 
     setLoading(true);
     setError('');
     try {
-      const params = {};
+      const params = toFilterParams(activeFilters);
       if (dateValue === 'custom' && customStart && customEnd) {
         params.startDate = customStart;
         params.endDate   = customEnd;
       } else {
         params.days = dateValue;
       }
-      if (branch !== 'All') params.branch = branch;
       const response = await getAdPerformance(params);
       setPerformanceData(response.data.data);
     } catch (err) {
@@ -255,7 +243,7 @@ function AdPerformance() {
 
           {/* Quick Filters */}
           <QuickFilterBar
-            fields={AD_FILTER_FIELDS}
+            fields={filterFields}
             activeFilters={activeFilters}
             onChange={(f) => { setActiveFilters(f); setCurrentPage(1); }}
             resultCount={sortedAds.length}

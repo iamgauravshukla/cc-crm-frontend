@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import ReactApexChart from 'react-apexcharts';
 import html2canvas from 'html2canvas';
-import { FiRefreshCw, FiCamera, FiDownload, FiX, FiAlertCircle, FiChevronDown, FiPhone, FiMail, FiPrinter, FiBarChart2, FiList, FiGrid } from 'react-icons/fi';
+import { FiRefreshCw, FiCamera, FiDownload, FiX, FiAlertCircle, FiChevronDown, FiPrinter, FiBarChart2, FiList } from 'react-icons/fi';
 import { useTheme } from '../context/ThemeContext';
 import Sidebar from '../components/Sidebar';
 import Loader from '../components/Loader';
 import api, { getCCReportDrilldown } from '../services/api';
-import ScrollableTable from '../components/ScrollableTable';
+import ReportBookingList, { LayoutToggle, defaultLayout } from '../components/ReportBookingList';
 import WidgetFilter, { widgetFiltersToParam, singleFilterToParam, EMPTY_WFILTER } from '../components/WidgetFilter';
 import SavedViewsMenu from '../components/SavedViewsMenu';
 import { useFilterOptions } from '../hooks/useFilterOptions';
@@ -35,7 +35,7 @@ export default function CCBookingReport() {
 
   // Drill-down (+ table ↔ card layout; cards by default on narrow screens)
   const [drillDown, setDrillDown]   = useState(null);
-  const [ddCards, setDdCards] = useState(() => typeof window !== 'undefined' && window.innerWidth < 760);
+  const [layout, setLayout] = useState(defaultLayout);
   const bookingsCache = useRef({});
 
   // Simple-view branch modal (client list behind one branch row)
@@ -268,10 +268,7 @@ export default function CCBookingReport() {
             )}
           </div>
           <div className="dr-drilldown-actions">
-            <div className="dd-viewtoggle" role="group" aria-label="Layout">
-              <button className={!ddCards ? 'on' : ''} onClick={() => setDdCards(false)} title="Table view"><FiList size={13} /></button>
-              <button className={ddCards ? 'on' : ''} onClick={() => setDdCards(true)} title="Card view"><FiGrid size={13} /></button>
-            </div>
+            <LayoutToggle layout={layout} onChange={setLayout} />
             <button className="dr-drilldown-close" onClick={() => setDrillDown(null)} title="Close">
               <FiX size={15} />
             </button>
@@ -282,69 +279,11 @@ export default function CCBookingReport() {
         ) : drillDown.bookings.length === 0 ? (
           <div className="dr-drilldown-msg">No bookings found for {drillDown.filterValue}</div>
         ) : (
-          <BookingListBody bookings={drillDown.bookings} />
+          <ReportBookingList bookings={drillDown.bookings} layout={layout} />
         )}
       </div>
     );
   };
-
-  // Shared booking list — table or cards per the ddCards toggle; used by the
-  // chart drill-down panel and the simple-view branch modal alike.
-  const BookingListBody = ({ bookings }) => ddCards ? (
-    <div className="dd-cardgrid">
-      {bookings.map((b, idx) => (
-        <div className="dd-card" key={idx}>
-          <div className="dd-card-top">
-            <strong>{b.firstName} {b.lastName}</strong>
-            <span className={`status-badge status-${(b.status||'').toLowerCase().replace(/\s+/g,'-')}`}>{b.status}</span>
-          </div>
-          <div className="dd-card-rows">
-            <span>{b.branch} · {b.date}</span>
-            <span>{b.treatment || '—'}</span>
-            <span>Age {b.age ?? '—'} · Agent {b.agent || '—'}</span>
-          </div>
-          <div className="dd-card-foot">
-            <b>₱{Number(b.totalPrice||0).toLocaleString('en-PH')}</b>
-            <span className="contact-info">
-              {b.phone && <a href={`tel:${b.phone}`} title={b.phone}><FiPhone size={14}/></a>}
-              {b.email && <a href={`mailto:${b.email}`} title={b.email}><FiMail size={14}/></a>}
-            </span>
-          </div>
-        </div>
-      ))}
-    </div>
-  ) : (
-    <ScrollableTable className="dr-drilldown-table-wrap">
-      <table className="bookings-table">
-        <thead>
-          <tr>
-            <th>Name</th><th>Age</th><th>Branch</th><th>Date</th><th>Treatment</th>
-            <th>Status</th><th>Contact</th><th>Price</th><th>Agent</th>
-          </tr>
-        </thead>
-        <tbody>
-          {bookings.map((b, idx) => (
-            <tr key={idx}>
-              <td><strong>{b.firstName} {b.lastName}</strong></td>
-              <td>{b.age ?? '-'}</td>
-              <td>{b.branch}</td>
-              <td style={{ whiteSpace: 'nowrap' }}>{b.date}</td>
-              <td>{b.treatment}</td>
-              <td><span className={`status-badge status-${(b.status||'').toLowerCase().replace(/\s+/g,'-')}`}>{b.status}</span></td>
-              <td className="contact-cell">
-                <div className="contact-info">
-                  {b.phone && <a href={`tel:${b.phone}`} title={b.phone}><FiPhone size={13}/></a>}
-                  {b.email && <a href={`mailto:${b.email}`} title={b.email}><FiMail size={13}/></a>}
-                </div>
-              </td>
-              <td>₱{Number(b.totalPrice||0).toLocaleString('en-PH')}</td>
-              <td>{b.agent}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </ScrollableTable>
-  );
 
   // ── Simple report view (matches the printed daily report the team shares) ──
   const SimpleView = () => {
@@ -780,10 +719,7 @@ export default function CCBookingReport() {
                   )}
                 </div>
                 <div className="dr-drilldown-actions">
-                  <div className="dd-viewtoggle" role="group" aria-label="Layout">
-                    <button className={!ddCards ? 'on' : ''} onClick={() => setDdCards(false)} title="Table view"><FiList size={13} /></button>
-                    <button className={ddCards ? 'on' : ''} onClick={() => setDdCards(true)} title="Card view"><FiGrid size={13} /></button>
-                  </div>
+                  <LayoutToggle layout={layout} onChange={setLayout} />
                   <button className="dr-drilldown-close" onClick={() => setSvModal(null)} title="Close">
                     <FiX size={16} />
                   </button>
@@ -795,7 +731,7 @@ export default function CCBookingReport() {
                 <div className="dr-drilldown-msg">No bookings scheduled today for {svModal.branch}</div>
               ) : (
                 <div className="sv-modal-body">
-                  <BookingListBody bookings={svModal.bookings} />
+                  <ReportBookingList bookings={svModal.bookings} layout={layout} />
                 </div>
               )}
             </div>

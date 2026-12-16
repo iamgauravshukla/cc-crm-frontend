@@ -1,28 +1,97 @@
 /**
- * QuickFilterBar — reusable Monday.com-style filter bar.
+ * QuickFilterBar — the Monday.com-style filter bar used on every page.
  *
  * Props:
- *   fields        – array of field config objects (see FIELD_TYPES below)
- *   activeFilters – array of active filter objects (controlled from parent)
- *   onChange      – (newFilters) => void — called whenever filters change
- *   resultCount   – optional number to show "Showing N results"
- *   resultLabel   – optional string suffix e.g. "bookings" (default: "results")
+ *   fields        – array of field configs (see below)
+ *   activeFilters – array of active filter objects (controlled by the parent)
+ *   onChange      – (newFilters) => void
+ *   resultCount   – optional number for "Showing N results"
+ *   resultLabel   – suffix for the count (default: "results")
+ *   renderToolbar – optional (filterButton) => node; draws the page's own toolbar above
+ *                   the chips, with the Filter button placed wherever it wants
  *
- * Field config shape:
- *   { key, fieldLabel, type: 'select' | 'datepreset' | 'daterange', options, multiSelect? }
+ * Field config: { key, fieldLabel, type, group?, options?, ... }
+ *   'select'     – options: string[]; multiSelect to pick several, single for one fixed choice
+ *   'text'       – contains / does not contain / is / is not
+ *   'bool'       – checked / not checked
+ *   'range'      – min and/or max
+ *   'datepreset' – options: { value, label }[]; 'custom' shows from/to pickers
+ *   'daterange'  – always from/to pickers
+ *   stack        – several filters on this field may be active together
+ *   allowFuture  – custom dates may be later than today
+ *   noEmpty      – hides the "is empty" conditions (they only exist on stackable fields and dates)
  *
- *   'select'      – options: string[]; set multiSelect:true to allow multiple values
- *   'datepreset'  – options: { value, label }[]
- *   'daterange'   – no options; always shows from/to date pickers
- *
- * Multi-select filter shape:
- *   { ..., value: ['HERA','LUMIA'], displayValue: 'HERA, LUMIA' }
- *   Backend receives comma-separated: branch=HERA,LUMIA
+ * Filter shape: { id, field, fieldLabel, operator, value, values?, dateFrom, dateTo, min?, max?, displayValue }
  */
 
 import React, { useState } from 'react';
 import { FiFilter, FiX } from 'react-icons/fi';
 import { todayManila } from '../utils/dates';
+
+const EMPTY_OPS = ['is empty', 'is not empty'];
+const isEmptyOp = (op) => EMPTY_OPS.includes(op);
+const BLANK = { field: '', operator: 'is', value: '', values: [], from: '', to: '' };
+
+const operatorsFor = (cfg) => {
+  if (!cfg) return [];
+  // Page-level filters and fixed choices keep their simple form
+  const empties = (cfg.stack || cfg.allowFuture) && !cfg.noEmpty ? EMPTY_OPS : [];
+  switch (cfg.type) {
+    case 'text':       return ['contains', 'does not contain', 'is', 'is not', ...empties];
+    case 'select':     return cfg.single ? [] : ['is', 'is not', ...empties];
+    case 'datepreset': return empties.length ? ['is', ...empties] : [];
+    default:           return [];
+  }
+};
+
+const describe = (cfg, b) => {
+  if (isEmptyOp(b.operator)) return b.operator;
+  const not = b.operator === 'is not' ? '≠ ' : '';
+  switch (cfg.type) {
+    case 'daterange':  return `${b.from} – ${b.to}`;
+    case 'datepreset': return b.value === 'custom' ? `${b.from} – ${b.to}` : cfg.options.find(o => o.value === b.value)?.label || b.value;
+    case 'bool':       return b.value === 'yes' ? 'Checked' : 'Not checked';
+    case 'range': {
+      const u = cfg.unit || '';
+      if (b.from !== '' && b.to !== '') return `${u}${b.from} – ${u}${b.to}`;
+      return b.from !== '' ? `≥ ${u}${b.from}` : `≤ ${u}${b.to}`;
+    }
+    case 'text': {
+      const prefix = { 'contains': 'contains ', 'does not contain': 'without ' }[b.operator] ?? not;
+      return `${prefix}“${b.value.trim()}”`;
+    }
+    default: return not + (cfg.multiSelect ? b.values.join(', ') : b.value);
+  }
+};
+
+const isComplete = (cfg, b) => {
+  if (!cfg) return false;
+  if (isEmptyOp(b.operator)) return true;
+  switch (cfg.type) {
+    case 'daterange':  return !!(b.from && b.to);
+    case 'datepreset': return b.value === 'custom' ? !!(b.from && b.to) : !!b.value;
+    case 'range':      return (b.from !== '' || b.to !== '') && !rangeInverted(b);
+    case 'select':     return cfg.multiSelect ? b.values.length > 0 : !!b.value;
+    case 'text':       return !!b.value.trim();
+    default:           return !!b.value;
+  }
+};
+const rangeInverted = (b) => b.from !== '' && b.to !== '' && Number(b.from) > Number(b.to);
+
+function DateInputs({ cfg, b, patch }) {
+  const cap = cfg.allowFuture ? undefined : todayManila();
+  const fromMax = b.to && (!cap || b.to < cap) ? b.to : cap;
+  return (
+    <div className="qf-builder-row">
+      <label>Range</label>
+      <div className="qf-custom-dates">
+        <input type="date" value={b.from} max={fromMax} onChange={e => patch({ from: e.target.value })} aria-label="From date" />
+        <span>to</span>
+        <input type="date" value={b.to} min={b.from || undefined} max={cap} onChange={e => patch({ to: e.target.value })} aria-label="To date" />
+      </div>
+    </div>
+  );
+}
 
 export default function QuickFilterBar({
   fields = [],
@@ -30,141 +99,87 @@ export default function QuickFilterBar({
   onChange,
   resultCount,
   resultLabel = 'results',
+  renderToolbar,
 }) {
-  const [showBuilder, setShowBuilder]         = useState(false);
-  const [editingId, setEditingId]             = useState(null);
-  const [builderField, setBuilderField]       = useState('');
-  const [builderOperator, setBuilderOperator] = useState('is');
-  // For multi-select: array of strings. For single: string.
-  const [builderValue, setBuilderValue]       = useState('');
-  const [builderValues, setBuilderValues]     = useState([]); // multi-select
-  const [builderDateFrom, setBuilderDateFrom] = useState('');
-  const [builderDateTo, setBuilderDateTo]     = useState('');
+  const [open, setOpen]           = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [b, setB]                 = useState(BLANK);      // the filter being built
+  const [optionQuery, setOptionQuery] = useState('');     // narrows long option lists
 
-  const getConfig = (key) => fields.find(f => f.key === key);
+  const patch = (p) => setB(prev => ({ ...prev, ...p }));
+  const cfg = fields.find(f => f.key === b.field);
+  const operators = operatorsFor(cfg);
+  const groups = [...new Set(fields.map(f => f.group || ''))];
 
-  const resetBuilder = () => {
-    setBuilderField('');
-    setBuilderOperator('is');
-    setBuilderValue('');
-    setBuilderValues([]);
-    setBuilderDateFrom('');
-    setBuilderDateTo('');
+  const show = (state, id) => { setB(state); setEditingId(id); setOptionQuery(''); setOpen(true); };
+  const close = () => { setOpen(false); setEditingId(null); setB(BLANK); };
+
+  const pickField = (key) => {
+    setOptionQuery('');
+    setB({ ...BLANK, field: key, operator: operatorsFor(fields.find(f => f.key === key))[0] || 'is' });
   };
 
-  const closeBuilder = () => {
-    setShowBuilder(false);
-    setEditingId(null);
-    resetBuilder();
+  const openEdit = (f) => {
+    const c = fields.find(x => x.key === f.field);
+    if (!c) return; // e.g. an old saved view's field — it can be removed, not edited
+    show({
+      field: f.field,
+      operator: f.operator || 'is',
+      value: c.multiSelect ? '' : (f.value || ''),
+      values: c.multiSelect ? (f.values || String(f.value || '').split(',').filter(Boolean)) : [],
+      from: (c.type === 'range' ? f.min : f.dateFrom) ?? '',
+      to:   (c.type === 'range' ? f.max : f.dateTo) ?? '',
+    }, f.id);
   };
 
-  const isMultiSelect = (key) => !!getConfig(key)?.multiSelect;
-
-  const toggleMultiValue = (opt) => {
-    setBuilderValues(prev =>
-      prev.includes(opt) ? prev.filter(v => v !== opt) : [...prev, opt]
-    );
-  };
-
-  const canApply = () => {
-    if (!builderField) return false;
-    const cfg = getConfig(builderField);
-    if (cfg?.type === 'daterange') return !!(builderDateFrom && builderDateTo);
-    if (cfg?.type === 'datepreset') {
-      if (!builderValue) return false;
-      if (builderValue === 'custom') return !!(builderDateFrom && builderDateTo);
-      return true;
-    }
-    if (cfg?.multiSelect) return builderValues.length > 0;
-    return !!builderValue;
-  };
-
-  const buildDisplayValue = (cfg, value, operator, dateFrom, dateTo, values) => {
-    if (cfg?.type === 'daterange') return `${dateFrom} – ${dateTo}`;
-    if (cfg?.type === 'datepreset') {
-      if (value === 'custom') return `${dateFrom} – ${dateTo}`;
-      return cfg.options.find(o => o.value === value)?.label || value;
-    }
-    if (cfg?.multiSelect) {
-      const label = values.join(', ');
-      return operator === 'is not' ? `≠ ${label}` : label;
-    }
-    return operator === 'is not' ? `≠ ${value}` : value;
-  };
-
-  const applyFilter = () => {
-    const cfg = getConfig(builderField);
-    const multi = cfg?.multiSelect;
-    const displayValue = buildDisplayValue(cfg, builderValue, builderOperator, builderDateFrom, builderDateTo, builderValues);
-
-    const newFilter = {
-      id:           editingId || Date.now().toString(),
-      field:        builderField,
-      fieldLabel:   cfg?.fieldLabel || builderField,
-      operator:     builderOperator,
-      value:        cfg?.type === 'daterange' ? 'custom' : (multi ? builderValues.join(',') : builderValue),
-      values:       multi ? builderValues : undefined,
-      dateFrom:     builderDateFrom,
-      dateTo:       builderDateTo,
-      displayValue,
+  const apply = () => {
+    if (!isComplete(cfg, b)) return;
+    const blank = isEmptyOp(b.operator);
+    const isRange = cfg.type === 'range';
+    const next = {
+      id: editingId || Date.now().toString(),
+      field: b.field,
+      fieldLabel: cfg.fieldLabel,
+      operator: b.operator,
+      value: blank ? '' : cfg.type === 'daterange' ? 'custom' : cfg.multiSelect ? b.values.join(',') : b.value.trim(),
+      values: cfg.multiSelect && !blank ? b.values : undefined,
+      dateFrom: isRange || blank ? '' : b.from,
+      dateTo:   isRange || blank ? '' : b.to,
+      min: isRange ? b.from : undefined,
+      max: isRange ? b.to : undefined,
+      displayValue: describe(cfg, b),
     };
-
-    const updated = editingId
-      ? activeFilters.map(f => f.id === editingId ? newFilter : f)
-      : [...activeFilters.filter(f => f.field !== builderField), newFilter];
-
-    onChange(updated);
-    closeBuilder();
+    onChange(
+      editingId ? activeFilters.map(f => f.id === editingId ? next : f)
+      : cfg.stack ? [...activeFilters, next]
+      : [...activeFilters.filter(f => f.field !== b.field), next]
+    );
+    close();
   };
 
-  const removeFilter = (id) => onChange(activeFilters.filter(f => f.id !== id));
-  const clearAll    = ()  => onChange([]);
+  const filterButton = (
+    <button type="button" className={`qf-toolbar-btn${open ? ' active' : ''}`} onClick={() => open ? close() : show(BLANK, null)}>
+      <FiFilter size={14} />
+      <span>Filter</span>
+      {activeFilters.length > 0 && <span className="qf-count-badge">{activeFilters.length}</span>}
+    </button>
+  );
 
-  const openEdit = (filter) => {
-    setEditingId(filter.id);
-    setBuilderField(filter.field);
-    setBuilderOperator(filter.operator || 'is');
-    const cfg = getConfig(filter.field);
-    if (cfg?.multiSelect) {
-      setBuilderValues(filter.values || (filter.value ? filter.value.split(',') : []));
-      setBuilderValue('');
-    } else {
-      setBuilderValue(filter.value === 'custom' ? 'custom' : filter.value);
-      setBuilderValues([]);
-    }
-    setBuilderDateFrom(filter.dateFrom || '');
-    setBuilderDateTo(filter.dateTo || '');
-    setShowBuilder(true);
-  };
-
-  const openAdd = () => {
-    resetBuilder();
-    setEditingId(null);
-    setShowBuilder(true);
-  };
+  const chip = (label, selected, onClick, key = label) => (
+    <button type="button" key={key} className={`qf-value-chip${selected ? ' selected' : ''}`} onClick={onClick}>
+      {cfg?.multiSelect && selected && <span className="qf-chip-tick">✓ </span>}{label}
+    </button>
+  );
 
   return (
     <div className="qf-bar">
-      {/* Chips row */}
+      {renderToolbar && renderToolbar(filterButton)}
+
       <div className="qf-chips-row">
-        <button
-          className={`qf-toolbar-btn${showBuilder ? ' active' : ''}`}
-          onClick={() => showBuilder ? closeBuilder() : openAdd()}
-          style={{ marginRight: 8 }}
-        >
-          <FiFilter size={13} />
-          <span>Filter</span>
-          {activeFilters.length > 0 && (
-            <span className="qf-count-badge">{activeFilters.length}</span>
-          )}
-        </button>
-
+        {!renderToolbar && filterButton}
         {resultCount != null && (
-          <span className="qf-result-count">
-            Showing {Number(resultCount).toLocaleString('en-PH')} {resultLabel}
-          </span>
+          <span className="qf-result-count">Showing {Number(resultCount).toLocaleString('en-PH')} {resultLabel}</span>
         )}
-
         <div className="qf-chips">
           {activeFilters.map(f => (
             <div key={f.id} className="qf-chip" onClick={() => openEdit(f)} title="Click to edit">
@@ -172,154 +187,129 @@ export default function QuickFilterBar({
               <span className="qf-chip-sep">:</span>
               <span className="qf-chip-value">{f.displayValue}</span>
               <button
+                type="button"
                 className="qf-chip-remove"
-                onClick={e => { e.stopPropagation(); removeFilter(f.id); }}
-                aria-label="Remove filter"
+                onClick={e => { e.stopPropagation(); if (editingId === f.id) close(); onChange(activeFilters.filter(x => x.id !== f.id)); }}
+                aria-label={`Remove ${f.fieldLabel} filter`}
               >
                 <FiX size={11} />
               </button>
             </div>
           ))}
-          <button className="qf-add-btn" onClick={openAdd}>+ Add filter</button>
+          <button type="button" className="qf-add-btn" onClick={() => show(BLANK, null)}>+ Add filter</button>
         </div>
-
         {activeFilters.length > 0 && (
-          <button className="qf-clear-btn" onClick={clearAll}>Clear all</button>
+          <button type="button" className="qf-clear-btn" onClick={() => { close(); onChange([]); }}>Clear all</button>
         )}
       </div>
 
-      {/* Builder panel */}
-      {showBuilder && (
+      {open && (
         <div className="qf-builder">
           <div className="qf-builder-header">
             <span>{editingId ? 'Edit filter' : 'Add filter'}</span>
-            <button className="qf-builder-close" onClick={closeBuilder} aria-label="Close">
-              <FiX size={15} />
-            </button>
+            <button type="button" className="qf-builder-close" onClick={close} aria-label="Close"><FiX size={15} /></button>
           </div>
 
           <div className="qf-builder-body">
-            {/* Field selector */}
             <div className="qf-builder-row">
               <label>Field</label>
-              <select
-                value={builderField}
-                onChange={e => {
-                  setBuilderField(e.target.value);
-                  setBuilderValue('');
-                  setBuilderValues([]);
-                  setBuilderOperator('is');
-                  setBuilderDateFrom('');
-                  setBuilderDateTo('');
-                }}
-              >
+              <select value={b.field} onChange={e => pickField(e.target.value)} aria-label="Filter field">
                 <option value="">Select field...</option>
-                {fields.map(f => (
-                  <option
-                    key={f.key}
-                    value={f.key}
-                    disabled={activeFilters.some(af => af.field === f.key && af.id !== editingId)}
-                  >
-                    {f.fieldLabel}
-                    {activeFilters.some(af => af.field === f.key && af.id !== editingId) ? ' (active)' : ''}
-                  </option>
-                ))}
+                {groups.map(g => {
+                  const items = fields.filter(f => (f.group || '') === g).map(f => <option key={f.key} value={f.key}>{f.fieldLabel}</option>);
+                  return g ? <optgroup key={g} label={g}>{items}</optgroup> : items;
+                })}
               </select>
             </div>
 
-            {/* select-type field — single or multi */}
-            {builderField && getConfig(builderField)?.type === 'select' && (
-              <>
-                <div className="qf-builder-row">
-                  <label>Condition</label>
-                  <div className="qf-operator-btns">
-                    {['is', 'is not'].map(op => (
-                      <button
-                        key={op}
-                        className={`qf-op-btn${builderOperator === op ? ' active' : ''}`}
-                        onClick={() => setBuilderOperator(op)}
-                      >{op}</button>
-                    ))}
-                  </div>
+            {operators.length > 0 && (
+              <div className="qf-builder-row">
+                <label>Condition</label>
+                <div className="qf-operator-btns">
+                  {operators.map(op => (
+                    <button type="button" key={op} className={`qf-op-btn${b.operator === op ? ' active' : ''}`} onClick={() => patch({ operator: op })}>{op}</button>
+                  ))}
                 </div>
-                <div className="qf-builder-row">
-                  <label>
-                    Value
-                    {isMultiSelect(builderField) && builderValues.length > 0 && (
-                      <span className="qf-multi-hint"> · {builderValues.length} selected</span>
-                    )}
-                  </label>
-                  <div className="qf-value-chips">
-                    {getConfig(builderField).options.map(opt => {
-                      const selected = isMultiSelect(builderField)
-                        ? builderValues.includes(opt)
-                        : builderValue === opt;
-                      return (
-                        <button
-                          key={opt}
-                          className={`qf-value-chip${selected ? ' selected' : ''}`}
-                          onClick={() =>
-                            isMultiSelect(builderField)
-                              ? toggleMultiValue(opt)
-                              : setBuilderValue(opt)
-                          }
-                        >
-                          {isMultiSelect(builderField) && selected && (
-                            <span className="qf-chip-tick">✓ </span>
-                          )}
-                          {opt}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </>
+              </div>
             )}
 
-            {/* datepreset-type field */}
-            {builderField && getConfig(builderField)?.type === 'datepreset' && (
+            {cfg && !isEmptyOp(b.operator) && (
               <>
-                <div className="qf-builder-row">
-                  <label>Period</label>
-                  <div className="qf-value-chips">
-                    {getConfig(builderField).options.map(opt => (
-                      <button
-                        key={opt.value}
-                        className={`qf-value-chip${builderValue === opt.value ? ' selected' : ''}`}
-                        onClick={() => setBuilderValue(opt.value)}
-                      >{opt.label}</button>
-                    ))}
-                  </div>
-                </div>
-                {builderValue === 'custom' && (
+                {cfg.type === 'select' && (
                   <div className="qf-builder-row">
-                    <label>Range</label>
-                    <div className="qf-custom-dates">
-                      <input type="date" value={builderDateFrom} onChange={e => setBuilderDateFrom(e.target.value)} max={builderDateTo && builderDateTo < todayManila() ? builderDateTo : todayManila()} aria-label="From date" />
-                      <span>to</span>
-                      <input type="date" value={builderDateTo} onChange={e => setBuilderDateTo(e.target.value)} min={builderDateFrom || undefined} max={todayManila()} aria-label="To date" />
+                    <label>
+                      Value
+                      {b.values.length > 0 && <span className="qf-multi-hint"> · {b.values.length} selected</span>}
+                    </label>
+                    <div className="qf-value-col">
+                      {cfg.options.length > 15 && (
+                        <input className="qf-chip-search" placeholder={`Search ${cfg.options.length} options…`} value={optionQuery} onChange={e => setOptionQuery(e.target.value)} autoFocus />
+                      )}
+                      <div className="qf-value-chips">
+                        {cfg.options
+                          .filter(o => !optionQuery || o.toLowerCase().includes(optionQuery.toLowerCase()) || b.values.includes(o))
+                          .map(o => cfg.multiSelect
+                            ? chip(o, b.values.includes(o), () => patch({ values: b.values.includes(o) ? b.values.filter(v => v !== o) : [...b.values, o] }))
+                            : chip(o, b.value === o, () => patch({ value: o })))}
+                      </div>
                     </div>
                   </div>
                 )}
-              </>
-            )}
 
-            {/* daterange-type field (always custom dates) */}
-            {builderField && getConfig(builderField)?.type === 'daterange' && (
-              <div className="qf-builder-row">
-                <label>Range</label>
-                <div className="qf-custom-dates">
-                  <input type="date" value={builderDateFrom} onChange={e => setBuilderDateFrom(e.target.value)} max={builderDateTo && builderDateTo < todayManila() ? builderDateTo : todayManila()} aria-label="From date" />
-                  <span>to</span>
-                  <input type="date" value={builderDateTo} onChange={e => setBuilderDateTo(e.target.value)} min={builderDateFrom || undefined} max={todayManila()} aria-label="To date" />
-                </div>
-              </div>
+                {cfg.type === 'bool' && (
+                  <div className="qf-builder-row">
+                    <label>Value</label>
+                    <div className="qf-value-chips">
+                      {chip('☑ Checked', b.value === 'yes', () => patch({ value: 'yes' }))}
+                      {chip('☐ Not checked', b.value === 'no', () => patch({ value: 'no' }))}
+                    </div>
+                  </div>
+                )}
+
+                {cfg.type === 'text' && (
+                  <div className="qf-builder-row">
+                    <label>Value</label>
+                    <input
+                      className="qf-chip-search"
+                      style={{ marginBottom: 0 }}
+                      value={b.value}
+                      onChange={e => patch({ value: e.target.value })}
+                      onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); apply(); } }}
+                      placeholder={`Type ${cfg.fieldLabel.toLowerCase()}…`}
+                      aria-label={`${cfg.fieldLabel} value`}
+                      autoFocus
+                    />
+                  </div>
+                )}
+
+                {cfg.type === 'range' && (
+                  <div className="qf-builder-row">
+                    <label title="Leave one side empty for “at least” / “at most”">Between</label>
+                    <div className="qf-custom-dates">
+                      <input type="number" min="0" placeholder="Min (optional)" value={b.from} onChange={e => patch({ from: e.target.value })} onWheel={e => e.currentTarget.blur()} aria-label="Minimum" />
+                      <span>to</span>
+                      <input type="number" min="0" placeholder="Max (optional)" value={b.to} onChange={e => patch({ to: e.target.value })} onWheel={e => e.currentTarget.blur()} aria-label="Maximum" />
+                    </div>
+                    {rangeInverted(b) && <span className="qf-range-err">Min is larger than max</span>}
+                  </div>
+                )}
+
+                {cfg.type === 'datepreset' && (
+                  <div className="qf-builder-row">
+                    <label>Period</label>
+                    <div className="qf-value-chips">
+                      {cfg.options.map(o => chip(o.label, b.value === o.value, () => patch({ value: o.value }), o.value))}
+                    </div>
+                  </div>
+                )}
+                {(cfg.type === 'daterange' || (cfg.type === 'datepreset' && b.value === 'custom')) && <DateInputs cfg={cfg} b={b} patch={patch} />}
+              </>
             )}
           </div>
 
           <div className="qf-builder-footer">
-            <button className="qf-builder-cancel" onClick={closeBuilder}>Cancel</button>
-            <button className="qf-builder-apply" disabled={!canApply()} onClick={applyFilter}>
+            <button type="button" className="qf-builder-cancel" onClick={close}>Cancel</button>
+            <button type="button" className="qf-builder-apply" disabled={!isComplete(cfg, b)} onClick={apply}>
               {editingId ? 'Update filter' : 'Apply filter'}
             </button>
           </div>
@@ -328,4 +318,3 @@ export default function QuickFilterBar({
     </div>
   );
 }
-

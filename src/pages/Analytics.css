@@ -655,3 +655,10 @@
   .funnel-chart-wrap { flex: unset; }
   .funnel-stats { grid-template-columns: 1fr; }
 }
+
+.analytics-container .stat-note { display: block; margin-top: 4px; font-size: 11.5px; color: var(--text-secondary); }
+
+/* Large peso totals must fit their card: wrap to fewer cards per row, never clip */
+.analytics-container .overview-section { grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); }
+.analytics-container .stat-content { min-width: 0; }
+.analytics-container .stat-content h3 { overflow-wrap: anywhere; }

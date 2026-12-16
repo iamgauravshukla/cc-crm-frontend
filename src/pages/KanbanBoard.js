@@ -4,6 +4,9 @@ import { getKanbanBookings, updateBooking } from '../services/api';
 import { useConfig } from '../hooks/useConfig';
 import Sidebar from '../components/Sidebar';
 import BookingEditModal from '../components/BookingEditModal';
+import QuickFilterBar from '../components/QuickFilterBar';
+import { useBookingFilterFields } from '../hooks/useBookingFilterFields';
+import { toFilterParams } from '../utils/bookingFilters';
 import './KanbanBoard.css';
 
 const STATUS_COLORS = {
@@ -45,6 +48,10 @@ export default function KanbanBoard() {
   const [dropTarget, setDropTarget] = useState(null);
   const [updating, setUpdating]     = useState({});
   const [editCard, setEditCard]     = useState(null);   // booking being edited
+  const [activeFilters, setActiveFilters] = useState([]);
+  const { cf } = toFilterParams(activeFilters);
+  // The day and branch have their own controls in the header
+  const filterFields = useBookingFilterFields({ exclude: ['appointmentDate', 'branch'] });
 
   const boardRef   = useRef(null);
   const scrollTick = useRef(null);
@@ -57,14 +64,14 @@ export default function KanbanBoard() {
     setLoading(true);
     setError('');
     try {
-      const r = await getKanbanBookings({ date, branch: branch === 'All' ? '' : branch });
+      const r = await getKanbanBookings({ date, branch: branch === 'All' ? '' : branch, cf });
       setBookings(r.data.bookings || []);
     } catch {
       setError('Failed to load bookings');
     } finally {
       setLoading(false);
     }
-  }, [date, branch]);
+  }, [date, branch, cf]);
 
   useEffect(() => { loadBookings(); }, [loadBookings]);
 
@@ -219,6 +226,10 @@ export default function KanbanBoard() {
             <FiAlertTriangle size={15} /> {error}
           </div>
         )}
+
+        <div className="kanban-filters">
+          <QuickFilterBar fields={filterFields} activeFilters={activeFilters} onChange={setActiveFilters} resultCount={totalCount} resultLabel="bookings" />
+        </div>
 
         {/* ── Board ── */}
         <div className="kanban-board" ref={boardRef} onDragOver={handleBoardDragOver}>

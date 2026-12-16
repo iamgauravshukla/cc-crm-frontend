@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { FiX } from 'react-icons/fi';
 import { getBookingById, updateBooking } from '../services/api';
 import { useConfig } from '../hooks/useConfig';
+import { useFilterOptions } from '../hooks/useFilterOptions';
 
 /**
  * Reusable "Edit Booking" flyout — the same editing capability as Master Bookings,
@@ -12,6 +13,7 @@ import { useConfig } from '../hooks/useConfig';
  */
 function BookingEditModal({ booking, onClose, onSaved }) {
   const { options: cfgOptions } = useConfig();
+  const { promos } = useFilterOptions();
   const treatments = cfgOptions.treatments;
   const agents     = cfgOptions.agents;
   const branches   = cfgOptions.branches;
@@ -64,6 +66,10 @@ function BookingEditModal({ booking, onClose, onSaved }) {
           companionAge: b.companionAge ?? '',
           companionTreatment: matchConfig(b.companionTreatment, treatments),
           isPromoHunter: b.isPromoHunter || false,
+          promo: b.promo || '',
+          companionPhone: b.companionPhone || '',
+          isAdId: b.isAdId || false,
+          isMetaConversion: b.isMetaConversion || false,
         });
       } catch (err) {
         if (alive) setError('Failed to load booking details');
@@ -199,6 +205,15 @@ function BookingEditModal({ booking, onClose, onSaved }) {
                 </select>
               </div>
               <div className="form-group">
+                <label>Promo</label>
+                <input type="text" name="promo" value={form.promo} onChange={change} list="kanban-promo-list" maxLength={200} />
+                <datalist id="kanban-promo-list">{promos.map(p => <option key={p} value={p} />)}</datalist>
+              </div>
+              <div className="form-group">
+                <label>Companion Number</label>
+                <input type="tel" name="companionPhone" value={form.companionPhone} onChange={change} placeholder="Optional" />
+              </div>
+              <div className="form-group">
                 <label>Treatment Area</label>
                 <input type="text" name="area" value={form.area} onChange={change} />
               </div>
@@ -229,6 +244,18 @@ function BookingEditModal({ booking, onClose, onSaved }) {
               <div className="form-group">
                 <label>Follow-up Date</label>
                 <input type="date" name="followUpDate" value={form.followUpDate} onChange={change} />
+              </div>
+              <div className="form-group">
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }} title="Tick when the ad ID was entered incorrectly">
+                  <input type="checkbox" name="isAdId" checked={form.isAdId} onChange={change} />
+                  Ad ID Status (incorrect)
+                </label>
+              </div>
+              <div className="form-group">
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                  <input type="checkbox" name="isMetaConversion" checked={form.isMetaConversion} onChange={change} />
+                  Meta Conversion
+                </label>
               </div>
             </div>
 
