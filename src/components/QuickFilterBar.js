@@ -7,6 +7,7 @@
  *   onChange      – (newFilters) => void
  *   resultCount   – optional number for "Showing N results"
  *   resultLabel   – suffix for the count (default: "results")
+ *   className     – extra class on the bar, for a page's own styling
  *   renderToolbar – optional (filterButton) => node; draws the page's own toolbar above
  *                   the chips, with the Filter button placed wherever it wants
  *
@@ -100,6 +101,7 @@ export default function QuickFilterBar({
   resultCount,
   resultLabel = 'results',
   renderToolbar,
+  className,
 }) {
   const [open, setOpen]           = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -172,7 +174,7 @@ export default function QuickFilterBar({
   );
 
   return (
-    <div className="qf-bar">
+    <div className={`qf-bar${className ? ` ${className}` : ''}`}>
       {renderToolbar && renderToolbar(filterButton)}
 
       <div className="qf-chips-row">

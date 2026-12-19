@@ -10,7 +10,11 @@ import QuickFilterBar from '../components/QuickFilterBar';
 import BookingFieldInput from '../components/BookingFieldInput';
 import CellEditor from '../components/CellEditor';
 import { useBookingFilterFields } from '../hooks/useBookingFilterFields';
-import { useFilterOptions } from '../hooks/useFilterOptions';
+import { ColorPill, ColorBattery } from '../components/ColorPill';
+import PromoSelect from '../components/PromoSelect';
+import { EMAIL_HINT, EMAIL_INPUT_PATTERN, tidyEmail } from '../utils/email';
+import { peso } from '../utils/format';
+import './MasterBookings.css';
 import { toFilterParams } from '../utils/bookingFilters';
 import { BOOKING_EDIT_FIELDS, EDIT_FIELD_BY_KEY, fromEditorValue, canApply } from '../utils/bookingEditFields';
 
@@ -101,6 +105,8 @@ const QUICK_VIEWS = [
   { key: 'nocontact', label: 'No contact info',      filters: [qv('contact', 'Contact Info', 'No contact info', 'No contact info')] },
 ];
 
+const fmtCount = (n) => Number(n || 0).toLocaleString('en-PH');
+
 function OldBookings() {
   const [user, setUser] = useState(null);
   const [bookings, setBookings] = useState([]);
@@ -168,9 +174,10 @@ function OldBookings() {
 
   const [limit, setLimit] = useState(50);
   const { options: cfgOptions } = useConfig();
-  const { promos } = useFilterOptions();
   const filterFields = useBookingFilterFields();
-  const editLists = { ...cfgOptions, promos };
+  const editLists = cfgOptions;
+  const promoOrder = cfgOptions.promoOptions;   // configured promos get the first colours
+  const [summary, setSummary] = useState(null); // totals row: every matching booking
 
   const branches        = ['All', ...cfgOptions.branches];
   const bookingStatuses = ['All', ...cfgOptions.statuses];
@@ -196,6 +203,7 @@ function OldBookings() {
       
       setBookings(bookingsData);
       setPagination(response.data.pagination);
+      setSummary(response.data.summary || null);
     } catch (err) {
       setError(err.response?.data?.error || 'Failed to fetch bookings');
     } finally {
@@ -232,41 +240,6 @@ function OldBookings() {
       setSortDir('desc');
     }
     setPage(1);
-  };
-
-  const getStatusClass = (status) => {
-    if (!status) return 'status-badge';
-    
-    const statusLower = status.toLowerCase();
-    
-    // Map each status to a specific color class
-    if (statusLower === 'scheduled') {
-      return 'status-badge status-scheduled';
-    } else if (statusLower === 'arrived & bought') {
-      return 'status-badge status-arrived-bought';
-    } else if (statusLower === 'comeback & bought') {
-      return 'status-badge status-comeback-bought';
-    } else if (statusLower === 'arrived not potential') {
-      return 'status-badge status-arrived-not-potential';
-    } else if (statusLower === 'cancelled') {
-      return 'status-badge status-cancelled';
-    } else if (statusLower === 'promo hunter') {
-      return 'status-badge status-promo-hunter';
-    } else if (statusLower === 'refund') {
-      return 'status-badge status-refund';
-    } else if (statusLower === 'comeback') {
-      return 'status-badge status-comeback';
-    } else if (statusLower === 'no data') {
-      return 'status-badge status-no-data';
-    } else if (statusLower === 'arrived on treatment') {
-      return 'status-badge status-arrived-treatment';
-    } else if (statusLower === 'old client') {
-      return 'status-badge status-old-client';
-    } else if (statusLower === 'on the way') {
-      return 'status-badge status-on-the-way';
-    }
-    
-    return 'status-badge';
   };
 
   const treatments = cfgOptions.treatments;
@@ -528,6 +501,8 @@ function OldBookings() {
       isMetaConversion: booking.isMetaConversion || false,
       promo: booking.promo || '',
       companionPhone: booking.companionPhone || '',
+      underageStatus: booking.underageStatus || 'Approved',
+      dbStatus: booking.dbStatus || 'Approved',
       followUpDate: booking.followUpDate || '',
       bookingDate: booking.bookingDate || '',
       bookingTime: (() => {
@@ -570,7 +545,9 @@ function OldBookings() {
     try {
       // Guard: only send totalPrice when the admin actually changed it, so unrelated
       // edits can never overwrite the stored price (#13). Blank/invalid → omit entirely.
-      const payload = { ...editFormData };
+      const payload = { ...editFormData, email: tidyEmail(editFormData.email) };
+      // Only a changed email is checked, so old bookings with a blank email still save
+      if (payload.email === (editingBooking?.email || '').trim()) delete payload.email;
       const origPrice = Number(editingBooking?.totalPrice);
       const formPrice = (editFormData.totalPrice === '' || editFormData.totalPrice == null)
         ? NaN : Number(editFormData.totalPrice);
@@ -673,19 +650,22 @@ function OldBookings() {
           onChange={changeFilters}
           resultCount={pagination.total || 0}
           resultLabel="bookings"
+          className="mb-filterbar"
           renderToolbar={filterButton => (<>
-          {/* Quick views — ready-made work queues */}
-          <div className="qf-quickviews" role="group" aria-label="Quick views">
-            <span className="qf-qv-label">Quick views</span>
+          {/* Quick views — ready-made work queues, as tabs like Monday's board views */}
+          <div className="mb-views" role="tablist" aria-label="Quick views">
             {QUICK_VIEWS.map(v => {
               const active = activeFilters.length === v.filters.length &&
                 v.filters.every(qf => activeFilters.some(af => af.field === qf.field && af.value === qf.value));
               return (
                 <button
                   key={v.key}
-                  className={`qf-qv-chip${active ? ' active' : ''}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  className={`mb-view-tab${active ? ' active' : ''}`}
                   onClick={() => changeFilters(active ? [] : v.filters.map(x => ({ ...x })))}
-                  title={active ? 'Click to clear' : `Show ${v.label.toLowerCase()}`}
+                  title={active ? 'Click again to clear' : `Show ${v.label.toLowerCase()}`}
                 >
                   {v.label}
                 </button>
@@ -693,83 +673,83 @@ function OldBookings() {
             })}
           </div>
 
-          {/* Toolbar row */}
-          <div className="qf-toolbar">
-            <div className="qf-left">
+          {/* Toolbar: search first, then the actions, layout switch on the right */}
+          <div className="mb-toolbar">
+            <div className="qf-search mb-search">
+              <FiSearch size={14} />
+              <input
+                type="text"
+                placeholder="Search name, phone, email, Instagram, agent…"
+                value={searchTerm}
+                onChange={handleSearch}
+                aria-label="Search bookings"
+              />
+              {searchTerm && (
+                <button type="button" className="mb-search-clear" onClick={() => handleSearch({ target: { value: '' } })} aria-label="Clear search"><FiX size={13} /></button>
+              )}
+            </div>
+            <div className="mb-actions">
               {filterButton}
-              <button className="qf-toolbar-btn" onClick={() => handleColumnSort(sortField)}>
+              <button type="button" className="qf-toolbar-btn" onClick={() => handleColumnSort(sortField)} title="Change sort direction">
                 {sortDir === 'desc' ? <FiArrowDown size={14} /> : <FiArrowUp size={14} />}
                 <span>{sortDir === 'desc' ? 'Newest first' : 'Oldest first'}</span>
               </button>
-            </div>
-            <div className="qf-right">
-              <div className="qf-search">
-                <FiSearch size={14} />
-                <input
-                  type="text"
-                  placeholder="Search name, companion, phone, email, Instagram, agent..."
-                  value={searchTerm}
-                  onChange={handleSearch}
-                  aria-label="Search bookings"
-                />
-              </div>
-              {/* Saved Views */}
-              <div className="saved-views-wrap">
-                <button
-                  className={`qf-toolbar-btn${showSavedViews ? ' active' : ''}`}
-                  onClick={() => setShowSavedViews(s => !s)}
-                  title="Saved views"
-                >
-                  <FiBookmark size={14} />
-                  <span>Views</span>
-                  {savedViews.length > 0 && <span className="qf-count-badge">{savedViews.length}</span>}
-                </button>
-                {showSavedViews && (
-                  <div className="saved-views-dropdown">
-                    <div className="saved-views-header">Saved Views</div>
-                    {savedViews.length === 0 && <div className="saved-views-empty">No saved views yet</div>}
-                    {savedViews.map(v => (
-                      <div key={v.id} className="saved-view-item">
-                        <button className="saved-view-load" onClick={() => handleLoadView(v)}>{v.name}</button>
-                        <button className="saved-view-del" onClick={() => handleDeleteView(v.id)} title="Delete view"><FiX size={12} /></button>
+                {/* Saved Views */}
+                <div className="saved-views-wrap">
+                  <button
+                    className={`qf-toolbar-btn${showSavedViews ? ' active' : ''}`}
+                    onClick={() => setShowSavedViews(s => !s)}
+                    title="Saved views"
+                  >
+                    <FiBookmark size={14} />
+                    <span>Views</span>
+                    {savedViews.length > 0 && <span className="qf-count-badge">{savedViews.length}</span>}
+                  </button>
+                  {showSavedViews && (
+                    <div className="saved-views-dropdown">
+                      <div className="saved-views-header">Saved Views</div>
+                      {savedViews.length === 0 && <div className="saved-views-empty">No saved views yet</div>}
+                      {savedViews.map(v => (
+                        <div key={v.id} className="saved-view-item">
+                          <button className="saved-view-load" onClick={() => handleLoadView(v)}>{v.name}</button>
+                          <button className="saved-view-del" onClick={() => handleDeleteView(v.id)} title="Delete view"><FiX size={12} /></button>
+                        </div>
+                      ))}
+                      <div className="saved-views-save">
+                        <input
+                          type="text"
+                          value={newViewName}
+                          onChange={e => setNewViewName(e.target.value)}
+                          onKeyDown={e => e.key === 'Enter' && handleSaveView()}
+                          placeholder="Save current filters as..."
+                          disabled={activeFilters.length === 0}
+                        />
+                        <button
+                          onClick={handleSaveView}
+                          disabled={!newViewName.trim() || activeFilters.length === 0 || savingView}
+                        >
+                          {savingView ? '…' : 'Save'}
+                        </button>
                       </div>
-                    ))}
-                    <div className="saved-views-save">
-                      <input
-                        type="text"
-                        value={newViewName}
-                        onChange={e => setNewViewName(e.target.value)}
-                        onKeyDown={e => e.key === 'Enter' && handleSaveView()}
-                        placeholder="Save current filters as..."
-                        disabled={activeFilters.length === 0}
-                      />
-                      <button
-                        onClick={handleSaveView}
-                        disabled={!newViewName.trim() || activeFilters.length === 0 || savingView}
-                      >
-                        {savingView ? '…' : 'Save'}
-                      </button>
                     </div>
-                  </div>
-                )}
-              </div>
-              {/* Export */}
-              <button
-                className="qf-toolbar-btn"
-                onClick={handleExport}
-                disabled={exportLoading}
-                title="Export current view to CSV"
-              >
-                <FiDownload size={14} />
-                <span>{exportLoading ? 'Exporting…' : 'Export CSV'}</span>
-              </button>
-              <div className="view-toggle">
-                <button className={`view-btn ${viewMode === 'table' ? 'active' : ''}`} onClick={() => setViewMode('table')} title="Table View"><FiList size={16} /></button>
-                <button className={`view-btn ${viewMode === 'card' ? 'active' : ''}`} onClick={() => setViewMode('card')} title="Card View"><FiGrid size={16} /></button>
-              </div>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  className="qf-toolbar-btn"
+                  onClick={handleExport}
+                  disabled={exportLoading}
+                  title="Export current view to CSV"
+                >
+                  <FiDownload size={14} />
+                  <span>{exportLoading ? 'Exporting…' : 'Export'}</span>
+                </button>
+            </div>
+            <div className="view-toggle mb-layout" role="group" aria-label="Layout">
+              <button type="button" className={`view-btn ${viewMode === 'table' ? 'active' : ''}`} onClick={() => setViewMode('table')} title="Table view" aria-pressed={viewMode === 'table'}><FiList size={16} /></button>
+              <button type="button" className={`view-btn ${viewMode === 'card' ? 'active' : ''}`} onClick={() => setViewMode('card')} title="Card view" aria-pressed={viewMode === 'card'}><FiGrid size={16} /></button>
             </div>
           </div>
-
           </>)}
         />
         {/* ── end Quick Filter Bar ─────────────────────────────────────── */}
@@ -978,22 +958,18 @@ function OldBookings() {
                           </div>
                         </td>
                         <td data-field="branch">{booking.branch || '-'}</td>
-                        <td data-field="status">
-                          <span className={getStatusClass(booking.status)}>
-                            {booking.status || 'N/A'}
-                          </span>
-                        </td>
+                        <td data-field="status"><ColorPill column="status" value={booking.status} empty="N/A" /></td>
                         <td data-field="firstName">{booking.firstName || '-'}</td>
                         <td data-field="lastName">{booking.lastName || '-'}</td>
                         <td data-field="age">{booking.age || '-'}</td>
-                        <td data-field="gender">{booking.gender || '-'}</td>
+                        <td data-field="gender"><ColorPill column="gender" value={booking.gender} /></td>
                         <td data-field="treatment">{booking.treatment || '-'}</td>
-                        <td data-field="promo">{booking.promo || '-'}</td>
+                        <td data-field="promo"><ColorPill column="promo" value={booking.promo} order={promoOrder} /></td>
                         <td data-field="area">{booking.area || '-'}</td>
                         <td data-field="freebie">{booking.freebie || '-'}</td>
                         <td data-field="companionTreatment">{booking.companionTreatment || '-'}</td>
                         {user?.role !== 'Agent' && <td data-field="totalPrice"><strong>₱{typeof booking.totalPrice === 'number' ? booking.totalPrice.toFixed(2) : (parseFloat(booking.totalPrice) || 0).toFixed(2)}</strong></td>}
-                        <td data-field="paymentMode">{booking.paymentMode || '-'}</td>
+                        <td data-field="paymentMode"><ColorPill column="paymentMode" value={booking.paymentMode} /></td>
                         <td data-field="phone">{booking.phone || '-'}</td>
                         <td data-field="socialMedia">{booking.socialMedia || '-'}</td>
                         <td data-field="email">{booking.email || '-'}</td>
@@ -1076,9 +1052,56 @@ function OldBookings() {
                       </tr>
                     ))}
                   </tbody>
+                  {summary && (
+                    <tfoot className="mb-totals">
+                      <tr>
+                        <td colSpan={6} className="mb-totals-label">
+                          <strong>{fmtCount(summary.total)}</strong> {summary.total === 1 ? 'booking' : 'bookings'}
+                          {pagination.totalPages > 1 && <small>Totals cover every page</small>}
+                        </td>
+                        <td><ColorBattery column="status" items={summary.columns.status} label="Status" /></td>
+                        <td colSpan={2} />
+                        <td className="mb-totals-num" title={summary.avgAge ? `${fmtCount(summary.withAge)} have an age · average ${summary.avgAge}` : ''}>
+                          <strong>{fmtCount(summary.total)}</strong><small>count</small>
+                        </td>
+                        <td><ColorBattery column="gender" items={summary.columns.gender} label="Gender" /></td>
+                        <td />
+                        <td><ColorBattery column="promo" items={summary.columns.promo} order={promoOrder} label="Promo" /></td>
+                        <td colSpan={3} />
+                        {user?.role !== 'Agent' && (
+                          <td className="mb-totals-num" title={`Sales (arrived & bought, comeback & bought, arrived not potential): ${peso(summary.salesSum)}`}>
+                            <strong>{peso(summary.priceSum)}</strong><small>sum</small>
+                          </td>
+                        )}
+                        <td><ColorBattery column="paymentMode" items={summary.columns.paymentMode} label="Payment Mode" /></td>
+                        <td colSpan={14 + FLAG_COLUMNS.length} />
+                        {user?.role === 'Admin' && <>
+                          <td><ColorBattery column="underageStatus" items={summary.columns.underageStatus} label="Underage Status" /></td>
+                          <td><ColorBattery column="dbStatus" items={summary.columns.dbStatus} label="Double Booking Status" /></td>
+                          <td colSpan={2} />
+                        </>}
+                      </tr>
+                    </tfoot>
+                  )}
                 </table>
               </ScrollableTable>
             ) : (
+              <>
+              {summary && (
+                <div className="mb-card-totals">
+                  <div className="mb-card-totals-nums">
+                    <span><strong>{fmtCount(summary.total)}</strong> bookings</span>
+                    {user?.role !== 'Agent' && <span><strong>{peso(summary.priceSum)}</strong> total price</span>}
+                    {summary.avgAge && <span>Average age <strong>{summary.avgAge}</strong></span>}
+                  </div>
+                  <ColorBattery column="status" items={summary.columns.status} label="Status" />
+                  <div className="mb-card-legend">
+                    {summary.columns.status.slice(0, 6).map(i => (
+                      <span key={i.value || '∅'}><ColorPill column="status" value={i.value} empty="Empty" /> {fmtCount(i.count)}</span>
+                    ))}
+                  </div>
+                </div>
+              )}
               <div className="bookings-cards-grid">
                 {bookings.map((booking, index) => (
                   <div key={index} className={`booking-card${booking.isPromoHunter ? ' promo-hunter-card' : ''}`} ref={el => cardRefs.current[index] = el}>
@@ -1093,9 +1116,7 @@ function OldBookings() {
                         </span>
                       </div>
                       <div className="card-header-right">
-                        <span className={getStatusClass(booking.status)}>
-                          {booking.status || 'N/A'}
-                        </span>
+                        <ColorPill column="status" value={booking.status} empty="N/A" />
                         <div className="card-actions">
                           <button className="card-action-btn card-edit-btn" onClick={() => handleEditClick(booking)} title="Edit booking">
                             <FiEdit2 size={14} />
@@ -1134,7 +1155,7 @@ function OldBookings() {
                           </div>
                           <div className="card-info-item">
                             <span className="label">Gender:</span>
-                            <span className="value">{booking.gender || '-'}</span>
+                            <span className="value"><ColorPill column="gender" value={booking.gender} /></span>
                           </div>
                         </div>
                       </div>
@@ -1152,7 +1173,7 @@ function OldBookings() {
                           </div>
                           <div className="card-info-item">
                             <span className="label">Promo:</span>
-                            <span className="value">{booking.promo || '-'}</span>
+                            <span className="value"><ColorPill column="promo" value={booking.promo} order={promoOrder} /></span>
                           </div>
                           <div className="card-info-item">
                             <span className="label">Treatment Area:</span>
@@ -1180,7 +1201,7 @@ function OldBookings() {
                           )}
                           <div className="card-info-item">
                             <span className="label">Payment Mode:</span>
-                            <span className="value">{booking.paymentMode || '-'}</span>
+                            <span className="value"><ColorPill column="paymentMode" value={booking.paymentMode} /></span>
                           </div>
                         </div>
                       </div>
@@ -1255,6 +1276,7 @@ function OldBookings() {
                   </div>
                 ))}
               </div>
+              </>
             )}
 
             <div className="pagination">
@@ -1268,7 +1290,7 @@ function OldBookings() {
               <span className="pagination-info">
                 Page {page} of {pagination.totalPages} • {pagination.total} total bookings
                 <select className="page-size-select" value={limit} onChange={e => { setLimit(Number(e.target.value)); setPage(1); }} aria-label="Bookings per page">
-                  {[50, 100, 200].map(n => <option key={n} value={n}>{n} per page</option>)}
+                  {[50, 100, 200, 500].map(n => <option key={n} value={n}>{n} per page</option>)}
                 </select>
               </span>
               
@@ -1482,10 +1504,13 @@ function OldBookings() {
                   <div className="form-group">
                     <label>Email</label>
                     <input
-                      type="email"
+                      type="text"
                       name="email"
                       value={editFormData.email}
                       onChange={handleEditFormChange}
+                      placeholder="name@example.com or N/A"
+                      pattern={editFormData.email === (editingBooking?.email || '') ? undefined : EMAIL_INPUT_PATTERN}
+                      title={EMAIL_HINT}
                     />
                   </div>
 
@@ -1514,16 +1539,7 @@ function OldBookings() {
 
                   <div className="form-group">
                     <label>Promo</label>
-                    <input
-                      type="text"
-                      name="promo"
-                      value={editFormData.promo}
-                      onChange={handleEditFormChange}
-                      list="edit-promo-list"
-                      maxLength={200}
-                      placeholder="e.g. Buy1 Get1"
-                    />
-                    <datalist id="edit-promo-list">{promos.map(p => <option key={p} value={p} />)}</datalist>
+                    <PromoSelect value={editFormData.promo} onChange={handleEditFormChange} options={promoOrder} />
                   </div>
 
                   <div className="form-group">
@@ -1663,6 +1679,24 @@ function OldBookings() {
                         Meta Conversion
                       </label>
                     </div>
+                  </div>
+
+                  <div className="form-group">
+                    <label>Underage Status</label>
+                    <select name="underageStatus" value={editFormData.underageStatus || 'Approved'} onChange={handleEditFormChange}>
+                      <option value="Approved">✓ Approved</option>
+                      <option value="Pending">⏳ Pending</option>
+                      <option value="Rejected">✕ Rejected</option>
+                    </select>
+                  </div>
+
+                  <div className="form-group">
+                    <label>Double Booking Status</label>
+                    <select name="dbStatus" value={editFormData.dbStatus || 'Approved'} onChange={handleEditFormChange}>
+                      <option value="Approved">✓ Approved</option>
+                      <option value="Pending">⏳ Pending</option>
+                      <option value="Rejected">✕ Rejected</option>
+                    </select>
                   </div>
 
                   <div className="form-group">

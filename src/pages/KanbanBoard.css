@@ -198,7 +198,9 @@ body.sidebar-collapsed .kanban-main {
   gap: 8px;
 }
 
+.kanban-col-dot { display: inline-block; width: 9px; height: 9px; margin-right: 7px; border-radius: 50%; vertical-align: 1px; }
 .kanban-col-title {
+  color: var(--text-primary);
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;

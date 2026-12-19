@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { FiX } from 'react-icons/fi';
 import { getBookingById, updateBooking } from '../services/api';
 import { useConfig } from '../hooks/useConfig';
-import { useFilterOptions } from '../hooks/useFilterOptions';
+import PromoSelect from './PromoSelect';
+import { EMAIL_HINT, EMAIL_INPUT_PATTERN, tidyEmail } from '../utils/email';
 
 /**
  * Reusable "Edit Booking" flyout — the same editing capability as Master Bookings,
@@ -13,7 +14,6 @@ import { useFilterOptions } from '../hooks/useFilterOptions';
  */
 function BookingEditModal({ booking, onClose, onSaved }) {
   const { options: cfgOptions } = useConfig();
-  const { promos } = useFilterOptions();
   const treatments = cfgOptions.treatments;
   const agents     = cfgOptions.agents;
   const branches   = cfgOptions.branches;
@@ -22,6 +22,7 @@ function BookingEditModal({ booking, onClose, onSaved }) {
   const [user] = useState(() => JSON.parse(localStorage.getItem('user') || '{}'));
   const [form, setForm]       = useState(null);
   const [origPrice, setOrig]  = useState(0);
+  const [origEmail, setOrigEmail] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving]   = useState(false);
   const [error, setError]     = useState('');
@@ -70,7 +71,10 @@ function BookingEditModal({ booking, onClose, onSaved }) {
           companionPhone: b.companionPhone || '',
           isAdId: b.isAdId || false,
           isMetaConversion: b.isMetaConversion || false,
+          underageStatus: b.underageStatus || 'Approved',
+          dbStatus: b.dbStatus || 'Approved',
         });
+        setOrigEmail(b.email || '');
       } catch (err) {
         if (alive) setError('Failed to load booking details');
       } finally {
@@ -91,7 +95,8 @@ function BookingEditModal({ booking, onClose, onSaved }) {
     setSaving(true); setError(''); setSuccess('');
     try {
       // Only send totalPrice when the admin actually changed it (#13)
-      const payload = { ...form };
+      const payload = { ...form, email: tidyEmail(form.email) };
+      if (payload.email === origEmail.trim()) delete payload.email;   // only a changed email is checked
       const formPrice = (form.totalPrice === '' || form.totalPrice == null) ? NaN : Number(form.totalPrice);
       if (Number.isNaN(formPrice) || formPrice === origPrice) delete payload.totalPrice;
       else payload.totalPrice = formPrice;
@@ -194,7 +199,8 @@ function BookingEditModal({ booking, onClose, onSaved }) {
               </div>
               <div className="form-group">
                 <label>Email</label>
-                <input type="text" name="email" value={form.email} onChange={change} />
+                <input type="text" name="email" value={form.email} onChange={change} placeholder="name@example.com or N/A"
+                  pattern={form.email === origEmail ? undefined : EMAIL_INPUT_PATTERN} title={EMAIL_HINT} />
               </div>
               <div className="form-group">
                 <label>Treatment</label>
@@ -206,8 +212,7 @@ function BookingEditModal({ booking, onClose, onSaved }) {
               </div>
               <div className="form-group">
                 <label>Promo</label>
-                <input type="text" name="promo" value={form.promo} onChange={change} list="kanban-promo-list" maxLength={200} />
-                <datalist id="kanban-promo-list">{promos.map(p => <option key={p} value={p} />)}</datalist>
+                <PromoSelect value={form.promo} onChange={change} options={cfgOptions.promoOptions} />
               </div>
               <div className="form-group">
                 <label>Companion Number</label>
@@ -241,6 +246,22 @@ function BookingEditModal({ booking, onClose, onSaved }) {
                   </select>
                 </div>
               )}
+              <div className="form-group">
+                <label>Underage Status</label>
+                <select name="underageStatus" value={form.underageStatus} onChange={change}>
+                  <option value="Approved">✓ Approved</option>
+                  <option value="Pending">⏳ Pending</option>
+                  <option value="Rejected">✕ Rejected</option>
+                </select>
+              </div>
+              <div className="form-group">
+                <label>Double Booking Status</label>
+                <select name="dbStatus" value={form.dbStatus} onChange={change}>
+                  <option value="Approved">✓ Approved</option>
+                  <option value="Pending">⏳ Pending</option>
+                  <option value="Rejected">✕ Rejected</option>
+                </select>
+              </div>
               <div className="form-group">
                 <label>Follow-up Date</label>
                 <input type="date" name="followUpDate" value={form.followUpDate} onChange={change} />

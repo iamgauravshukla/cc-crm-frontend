@@ -1,0 +1,82 @@
+/* ── Master Bookings: filter bar ──────────────────────────────────────────── */
+.mb-filterbar { border-radius: 12px; overflow: visible; }
+
+/* Quick views as board tabs */
+.mb-views {
+  display: flex; gap: 2px; padding: 0 12px; overflow-x: auto; scrollbar-width: none;
+  border-bottom: 1px solid var(--border-color, #e2e8f0);
+}
+.mb-views::-webkit-scrollbar { display: none; }
+.mb-view-tab {
+  position: relative; flex: 0 0 auto; padding: 12px 12px 11px; border: none; background: transparent;
+  color: var(--text-secondary); font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap;
+  border-radius: 6px 6px 0 0; transition: color .15s, background .15s;
+}
+.mb-view-tab:hover { color: var(--text-primary); background: var(--bg-tertiary, rgba(148,163,184,.12)); }
+.mb-view-tab.active { color: var(--text-primary); font-weight: 600; }
+.mb-view-tab.active::after {
+  content: ''; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; border-radius: 2px;
+  background: var(--accent-color, #579bfc);
+}
+.mb-view-tab:focus-visible { outline: 2px solid var(--accent-color, #579bfc); outline-offset: -2px; }
+
+/* One toolbar row: search · actions · layout */
+.mb-toolbar { display: flex; align-items: center; gap: 8px; padding: 10px 14px; flex-wrap: wrap; }
+.mb-search.qf-search { flex: 0 1 340px; max-width: none; min-width: 220px; height: 36px; padding: 0 10px; border-width: 1px; }
+.mb-search-clear {
+  display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; flex-shrink: 0;
+  border: none; border-radius: 50%; background: transparent; color: var(--text-secondary); cursor: pointer;
+}
+.mb-search-clear:hover { background: var(--bg-tertiary, rgba(148,163,184,.15)); color: var(--text-primary); }
+.mb-actions { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; }
+
+/* Flat, Monday-style action buttons (only inside this bar) */
+.mb-filterbar .qf-toolbar-btn {
+  height: 36px; padding: 0 11px; border: 1px solid transparent; background: transparent;
+  color: var(--text-primary); font-weight: 500;
+}
+.mb-filterbar .qf-toolbar-btn:hover:not(:disabled) {
+  background: var(--bg-tertiary, rgba(148,163,184,.14)); border-color: transparent; color: var(--text-primary);
+}
+.mb-filterbar .qf-toolbar-btn.active { background: rgba(87,155,252,.16); border-color: rgba(87,155,252,.4); color: var(--text-primary); }
+.mb-filterbar .qf-toolbar-btn:disabled { opacity: .55; cursor: wait; }
+.mb-layout { margin-left: auto; padding: 3px; }
+.mb-layout .view-btn { padding: 6px 10px; }
+
+/* Active filters row */
+.mb-filterbar .qf-chips-row { padding: 8px 14px 10px; min-height: 0; border-top: 1px solid var(--border-color, #e2e8f0); }
+.mb-filterbar .qf-result-count { font-weight: 600; color: var(--text-primary); }
+
+@media (max-width: 760px) {
+  .mb-views { padding: 0 6px; }
+  .mb-view-tab { padding: 11px 10px 10px; font-size: 12.5px; }
+  .mb-toolbar { padding: 10px; }
+  .mb-search.qf-search { flex: 1 1 100%; min-width: 0; }
+  .mb-actions { flex: 1; }
+  .mb-filterbar .qf-toolbar-btn { padding: 0 9px; }
+  .mb-filterbar .qf-chips-row { padding: 8px 10px; }
+  .mb-filterbar .qf-result-count { border-right: none; padding-right: 0; width: 100%; }
+}
+
+/* ── Totals row (table) ───────────────────────────────────────────────────── */
+.bookings-table tfoot.mb-totals td {
+  padding: 10px 12px; vertical-align: middle; border-top: 2px solid var(--border-color, #e2e8f0);
+  border-bottom: none; background: var(--bg-secondary, rgba(148,163,184,.06));
+}
+.bookings-table tfoot.mb-totals td.mb-totals-label { color: var(--text-secondary); font-size: 13px; white-space: nowrap; }
+.mb-totals-label strong { color: var(--text-primary); font-size: 15px; }
+.mb-totals-label small { display: block; margin-top: 2px; font-size: 11px; }
+.bookings-table tfoot.mb-totals td.mb-totals-num { text-align: center; white-space: nowrap; line-height: 1.15; }
+.mb-totals-num strong { display: block; font-size: 14px; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.mb-totals-num small { font-size: 11px; color: var(--text-secondary); }
+
+/* ── Totals strip (card view) ─────────────────────────────────────────────── */
+.mb-card-totals {
+  display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; padding: 14px 16px;
+  background: var(--card-bg); border: 1px solid var(--border-color, #e2e8f0); border-radius: 12px;
+}
+.mb-card-totals-nums { display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 13px; color: var(--text-secondary); }
+.mb-card-totals-nums strong { color: var(--text-primary); font-size: 15px; font-variant-numeric: tabular-nums; }
+.mb-card-totals .cp-battery { height: 14px; }
+.mb-card-legend { display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: 12px; color: var(--text-secondary); }
+.mb-card-legend .cp-pill { padding: 3px 9px; font-size: 11px; }

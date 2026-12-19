@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { createBooking } from '../services/api';
 import { useConfig } from '../hooks/useConfig';
-import { useFilterOptions } from '../hooks/useFilterOptions';
+import PromoSelect from '../components/PromoSelect';
+import { EMAIL_HINT, EMAIL_INPUT_PATTERN, tidyEmail } from '../utils/email';
 import Sidebar from '../components/Sidebar';
 import Loader from '../components/Loader';
 import { FiUser, FiCalendar, FiDollarSign, FiUsers, FiFileText, FiCheck } from 'react-icons/fi';
@@ -14,7 +15,6 @@ function CreateBooking() {
   const [success, setSuccess] = useState('');
   const [user, setUser] = useState(null);
   const { options: cfgOptions, loading: cfgLoading } = useConfig();
-  const { promos } = useFilterOptions();
 
   const [formData, setFormData] = useState({
     branch: '',
@@ -86,7 +86,7 @@ function CreateBooking() {
     setLoading(true);
 
     try {
-      await createBooking(formData);
+      await createBooking({ ...formData, email: tidyEmail(formData.email) });
       setSuccess('Booking created successfully!');
       
       // Reset form
@@ -221,14 +221,18 @@ function CreateBooking() {
                   </div>
 
                   <div className="form-group">
-                    <label>Email</label>
+                    <label>Email <span className="required">*</span></label>
                     <input
                       type="text"
                       name="email"
                       value={formData.email}
                       onChange={handleChange}
-                      placeholder="Enter email address or note if not provided (optional)"
+                      placeholder="name@example.com, or N/A if not given"
+                      pattern={EMAIL_INPUT_PATTERN}
+                      title={EMAIL_HINT}
+                      required
                     />
+                    <small className="form-hint">{EMAIL_HINT}</small>
                   </div>
 
                   <div className="form-group">
@@ -273,16 +277,7 @@ function CreateBooking() {
                   </div>
                   <div className="form-group full-width">
                     <label>Promo</label>
-                    <input
-                      type="text"
-                      name="promo"
-                      value={formData.promo}
-                      onChange={handleChange}
-                      list="promo-list"
-                      maxLength={200}
-                      placeholder="e.g. Buy1 Get1, 20% off promo, Single session promo (optional)"
-                    />
-                    <datalist id="promo-list">{promos.map(p => <option key={p} value={p} />)}</datalist>
+                    <PromoSelect value={formData.promo} onChange={handleChange} options={cfgOptions.promoOptions} />
                   </div>
                 </div>
               </div>

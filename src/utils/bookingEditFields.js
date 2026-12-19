@@ -6,7 +6,7 @@ const GENDERS = ['Male', 'Female'];
 
 export const BOOKING_EDIT_FIELDS = [
   { key: 'status',             label: 'Status',                type: 'select', options: 'statuses' },
-  { key: 'promo',              label: 'Promo',                 type: 'text', suggest: 'promos', clearable: true },
+  { key: 'promo',              label: 'Promo',                 type: 'select', options: 'promoOptions', clearable: true },
   { key: 'treatment',          label: 'Treatment',             type: 'select', options: 'treatments' },
   { key: 'branch',             label: 'Branch',                type: 'select', options: 'branches' },
   { key: 'agent',              label: 'Agent',                 type: 'select', options: 'agents' },
@@ -41,7 +41,7 @@ export const BOOKING_EDIT_FIELDS = [
   { key: 'firstName',          label: 'First Name',            type: 'text', single: true },
   { key: 'lastName',           label: 'Last Name',             type: 'text', single: true },
   { key: 'phone',              label: 'Phone',                 type: 'text', single: true },
-  { key: 'email',              label: 'Email',                 type: 'text', single: true, clearable: true },
+  { key: 'email',              label: 'Email',                 type: 'email', single: true, clearable: true },
   { key: 'socialMedia',        label: 'Instagram',             type: 'text', single: true, clearable: true },
   { key: 'companionFirstName', label: 'Companion First Name',  type: 'text', single: true, clearable: true },
   { key: 'companionLastName',  label: 'Companion Last Name',   type: 'text', single: true, clearable: true },

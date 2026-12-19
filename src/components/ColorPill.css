@@ -1,0 +1,19 @@
+.cp-pill {
+  display: inline-block; max-width: 220px; padding: 5px 12px; border-radius: 999px;
+  font-size: 12px; font-weight: 600; line-height: 1.25; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; vertical-align: middle;
+}
+.cp-empty { color: var(--text-secondary); }
+
+.cp-battery { display: flex; height: 22px; min-width: 110px; gap: 1px; }
+.cp-seg { position: relative; min-width: 4px; cursor: default; outline: none; }
+.cp-seg:first-child { border-radius: 4px 0 0 4px; }
+.cp-seg:last-child  { border-radius: 0 4px 4px 0; }
+.cp-seg:only-child  { border-radius: 4px; }
+.cp-seg:hover, .cp-seg:focus-visible { filter: brightness(1.12); box-shadow: 0 0 0 2px var(--card-bg) inset; }
+.cp-seg:hover::after, .cp-seg:focus-visible::after {
+  content: attr(data-tip); position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%);
+  z-index: 20; padding: 6px 10px; border-radius: 6px; white-space: nowrap; pointer-events: none;
+  background: #ffffff; color: #1f2937; font-size: 12px; font-weight: 600;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+}

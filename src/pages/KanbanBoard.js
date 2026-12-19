@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { FiRefreshCw, FiColumns, FiChevronLeft, FiChevronRight, FiStar, FiAlertTriangle, FiClock, FiEdit2 } from 'react-icons/fi';
-import { getKanbanBookings, updateBooking } from '../services/api';
+import { getKanbanBookings, updateBooking, bulkUpdateStatus } from '../services/api';
+import { colorFor, textOn } from '../utils/columnColors';
 import { useConfig } from '../hooks/useConfig';
 import Sidebar from '../components/Sidebar';
 import BookingEditModal from '../components/BookingEditModal';
@@ -9,20 +10,24 @@ import { useBookingFilterFields } from '../hooks/useBookingFilterFields';
 import { toFilterParams } from '../utils/bookingFilters';
 import './KanbanBoard.css';
 
-const STATUS_COLORS = {
-  'scheduled':             '#2563eb',
-  'arrived & bought':      '#10b981',
-  'arrived not potential': '#f59e0b',
-  'comeback':              '#8b5cf6',
-  'cancelled':             '#ef4444',
-  'no show':               '#f97316',
-  'promo hunter':          '#ec4899',
-  'arrived in':            '#06b6d4',
-};
+const statusColor = (s) => colorFor('status', s);
 
-function statusColor(s) {
-  return STATUS_COLORS[(s || '').toLowerCase()] || '#64748b';
+// Agents change status through the bulk-status endpoint, which only allows these
+// (same list as the server's agentAllowedStatuses)
+const AGENT_STATUSES = new Set(['arrived & bought', 'arrived not potential', 'scheduled', 'cancelled', 'comeback']);
+const isAgent = () => { try { return JSON.parse(localStorage.getItem('user') || '{}').role === 'Agent'; } catch { return false; } };
+
+// Admins save through the normal edit route (full history diff); agents through bulk-status
+async function saveStatus(recordId, status) {
+  if (isAgent()) {
+    if (!AGENT_STATUSES.has(status.toLowerCase())) {
+      throw new Error(`Agents can't move bookings to “${status}”. Ask an admin to set it.`);
+    }
+    return bulkUpdateStatus({ recordIds: [recordId], status });
+  }
+  return updateBooking(recordId, { status });
 }
+const saveError = (err) => err.response?.data?.error || err.message || 'Could not update the status';
 
 function parseMinutes(t) {
   if (!t) return Infinity;
@@ -116,8 +121,10 @@ export default function KanbanBoard() {
     setDraggedId(null);
 
     try {
-      await updateBooking(booking.recordId, { status: targetStatus });
-    } catch {
+      await saveStatus(booking.recordId, targetStatus);
+      setError('');
+    } catch (err) {
+      setError(saveError(err));
       setBookings(prev => prev.map(b => b.recordId === booking.recordId ? { ...b, status: booking.status } : b));
     } finally {
       setUpdating(prev => { const n = { ...prev }; delete n[booking.recordId]; return n; });
@@ -153,8 +160,10 @@ export default function KanbanBoard() {
     setBookings(prev => prev.map(b => b.recordId === bookingId ? { ...b, status: newStatus } : b));
     setUpdating(prev => ({ ...prev, [bookingId]: true }));
     try {
-      await updateBooking(bookingId, { status: newStatus });
-    } catch {
+      await saveStatus(bookingId, newStatus);
+      setError('');
+    } catch (err) {
+      setError(saveError(err));
       setBookings(prev => prev.map(b => b.recordId === bookingId ? { ...b, status: oldStatus } : b));
     } finally {
       setUpdating(prev => { const n = { ...prev }; delete n[bookingId]; return n; });
@@ -243,10 +252,11 @@ export default function KanbanBoard() {
             >
               {/* Column header */}
               <div className="kanban-col-header" style={{ borderTopColor: col.color }}>
-                <span className="kanban-col-title" style={{ color: col.color }}>
+                <span className="kanban-col-title">
+                  <span className="kanban-col-dot" style={{ background: col.color }} aria-hidden="true" />
                   {col.status}
                 </span>
-                <span className="kanban-col-count" style={{ background: col.color }}>
+                <span className="kanban-col-count" style={{ background: col.color, color: textOn(col.color) }}>
                   {col.cards.length}
                 </span>
               </div>

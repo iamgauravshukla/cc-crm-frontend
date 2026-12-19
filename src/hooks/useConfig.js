@@ -40,6 +40,7 @@ export function useConfig() {
     statuses:  (config?.booking_status || []).map(o => o.value),
     treatments:(config?.treatment       || []).map(o => o.value),
     agents:    (config?.agent           || []).map(o => o.value),
+    promoOptions: (config?.promo        || []).map(o => o.value),
   };
 
   return { config, options, loading, error };

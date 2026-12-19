@@ -11,6 +11,7 @@ const TABS = [
   { key: 'booking_status', label: 'Booking Statuses',  hint: 'status' },
   { key: 'treatment',      label: 'Treatments',        hint: 'treatment' },
   { key: 'agent',          label: 'Agents',            hint: 'agent name' },
+  { key: 'promo',          label: 'Promos',            hint: 'promo' },
 ];
 
 function ConfigPage() {

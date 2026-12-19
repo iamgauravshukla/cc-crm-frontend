@@ -33,6 +33,7 @@ export default function BookingFieldInput({ field, value, onChange, lists, class
   if (field.type === 'textarea') return <textarea rows={3} {...common} />;
   if (field.type === 'number')   return <input type="number" min="0" step="any" onWheel={e => e.currentTarget.blur()} {...common} />;
   if (field.type === 'date' || field.type === 'time') return <input type={field.type} {...common} />;
+  if (field.type === 'email') return <input type="text" placeholder="name@example.com or N/A" {...common} />;
   return (
     <>
       <input type="text" placeholder={`${field.label}…`} list={field.suggest ? listId : undefined} {...common} />
