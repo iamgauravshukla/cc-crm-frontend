@@ -262,7 +262,7 @@ const SalesReport = () => {
         dataLabels: {
           total: {
             enabled: true,
-            formatter: (v) => `${pesoShort(v)} · ${shareOf(v)}`,
+            formatter: (v) => `${pesoFull(v)} · ${shareOf(v)}`,   // exact amount, never rounded to ₱1M
             offsetX: 6,
             style: { fontSize: '11.5px', fontWeight: 600, color: axisText }
           }
@@ -276,9 +276,11 @@ const SalesReport = () => {
     xaxis: {
       categories: rangeBranches.map(b => b.branch),
       min: 0,
-      max: rangeMax ? rangeMax * 1.28 : undefined,     // room for the label at the end of the longest bar
+      max: rangeMax ? rangeMax * 1.5 : undefined,      // room for the label at the end of the longest bar
       tickAmount: 5,
-      labels: { formatter: pesoShort, style: { fontSize: '11px', colors: axisText } }
+      // Every bar carries its exact amount, so rounded axis numbers would only repeat it less precisely
+      labels: { show: false },
+      axisTicks: { show: false }
     },
     yaxis: {
       labels: { maxWidth: 130, style: { fontSize: '12px', fontWeight: 500, colors: axisText } }
@@ -294,6 +296,8 @@ const SalesReport = () => {
       }
     },
     colors: rangeBranches.map((b, i) => branchColor(b.branch, i)),
+    // Phones: more room past the longest bar so its label fits
+    responsive: [{ breakpoint: 600, options: { xaxis: { max: rangeMax ? rangeMax * 2.3 : undefined, tickAmount: 3, labels: { show: false } } } }],
   } : {};
 
   const dailySalesSeries = salesData ? [{
