@@ -26,10 +26,14 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 30px;
+  margin-bottom: 16px;
   flex-wrap: wrap;
   gap: 16px;
 }
+
+/* Filters on their own full-width row under the title */
+.sales-report-page .sr-filter-row { margin-bottom: 0; }
+.sales-report-page .sr-filter-row .qf-bar { width: 100%; max-width: none; margin-bottom: 24px; }
 
 .sales-report-page .header-left h1 {
   font-size: 28px;
@@ -939,4 +943,18 @@
 @media (max-width: 480px) {
   .sales-report-page .key-metrics { grid-template-columns: 1fr; }
   .sales-report-page .branches-grid { grid-template-columns: 1fr; }
+}
+
+/* ── Range Sales Overview ─────────────────────────────────────────────────── */
+.sales-report-page .sr-overview-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.sales-report-page .sr-overview-header > div:first-child { flex: 1 1 220px; min-width: 0; }
+.sales-report-page .sr-overview-total { display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
+.sales-report-page .sr-overview-total strong { font-size: 24px; font-weight: 700; color: var(--text-primary); line-height: 1.2; font-variant-numeric: tabular-nums; }
+.sales-report-page .sr-overview-label { font-size: 11px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: var(--text-secondary); }
+.sales-report-page .sr-overview-meta { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+.sr-tip { display: flex; flex-direction: column; gap: 3px; padding: 8px 10px; font-size: 12px; }
+.sr-tip strong { font-size: 13px; }
+.sr-tip em { font-style: normal; opacity: .7; font-size: 11px; }
+@media (max-width: 768px) {
+  .sales-report-page .sr-overview-total { align-items: flex-start; text-align: left; }
 }

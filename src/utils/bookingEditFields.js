@@ -40,12 +40,12 @@ export const BOOKING_EDIT_FIELDS = [
   { key: 'companionArea',      label: 'Companion Area',        type: 'text', clearable: true },
   { key: 'firstName',          label: 'First Name',            type: 'text', single: true },
   { key: 'lastName',           label: 'Last Name',             type: 'text', single: true },
-  { key: 'phone',              label: 'Phone',                 type: 'text', single: true },
+  { key: 'phone',              label: 'Phone',                 type: 'phone', single: true },
   { key: 'email',              label: 'Email',                 type: 'email', single: true, clearable: true },
   { key: 'socialMedia',        label: 'Instagram',             type: 'text', single: true, clearable: true },
   { key: 'companionFirstName', label: 'Companion First Name',  type: 'text', single: true, clearable: true },
   { key: 'companionLastName',  label: 'Companion Last Name',   type: 'text', single: true, clearable: true },
-  { key: 'companionPhone',     label: 'Companion Number',      type: 'text', single: true, clearable: true },
+  { key: 'companionPhone',     label: 'Companion Number',      type: 'phone', single: true, clearable: true },
 ];
 
 export const EDIT_FIELD_BY_KEY = Object.fromEntries(BOOKING_EDIT_FIELDS.map(f => [f.key, f]));

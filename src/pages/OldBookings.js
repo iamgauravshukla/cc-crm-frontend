@@ -13,6 +13,7 @@ import { useBookingFilterFields } from '../hooks/useBookingFilterFields';
 import { ColorPill, ColorBattery } from '../components/ColorPill';
 import PromoSelect from '../components/PromoSelect';
 import { EMAIL_HINT, EMAIL_INPUT_PATTERN, tidyEmail } from '../utils/email';
+import PhoneInput from '../components/PhoneInput';
 import { peso } from '../utils/format';
 import './MasterBookings.css';
 import { toFilterParams } from '../utils/bookingFilters';
@@ -251,18 +252,21 @@ function OldBookings() {
   const handleExport = async () => {
     setExportLoading(true);
     try {
-      const params = { search: debouncedSearchTerm, ...toFilterParams(activeFilters) };
+      // Excel file, not CSV: Excel rounds an 18-digit Ad ID in a CSV to 1.20E+17
+      const params = { search: debouncedSearchTerm, ...toFilterParams(activeFilters), format: 'xlsx' };
       const response = await exportBookings(params);
-      const url  = window.URL.createObjectURL(new Blob([response.data], { type: 'text/csv' }));
+      const ext  = response.data.type.includes('spreadsheetml') ? 'xlsx' : 'csv';
+      const url  = window.URL.createObjectURL(response.data);
       const link = document.createElement('a');
       link.href  = url;
-      link.setAttribute('download', `bookings-${new Date().toISOString().slice(0,10)}.csv`);
+      link.setAttribute('download', `bookings-${new Date().toISOString().slice(0,10)}.${ext}`);
       document.body.appendChild(link);
       link.click();
       link.remove();
       window.URL.revokeObjectURL(url);
     } catch (err) {
       console.error('Export failed:', err);
+      setError('The export failed. Please try again, or add a filter to export fewer bookings.');
     } finally {
       setExportLoading(false);
     }
@@ -739,7 +743,7 @@ function OldBookings() {
                   className="qf-toolbar-btn"
                   onClick={handleExport}
                   disabled={exportLoading}
-                  title="Export current view to CSV"
+                  title="Export current view to Excel"
                 >
                   <FiDownload size={14} />
                   <span>{exportLoading ? 'Exporting…' : 'Export'}</span>
@@ -1206,6 +1210,20 @@ function OldBookings() {
                         </div>
                       </div>
 
+                      <div className="card-section">
+                        <h4>Validation</h4>
+                        <div className="card-info-grid">
+                          <div className="card-info-item">
+                            <span className="label">Underage Status:</span>
+                            <span className="value"><ColorPill column="underageStatus" value={booking.underageStatus || 'Approved'} /></span>
+                          </div>
+                          <div className="card-info-item">
+                            <span className="label">Double Booking Status:</span>
+                            <span className="value"><ColorPill column="dbStatus" value={booking.dbStatus || 'Approved'} /></span>
+                          </div>
+                        </div>
+                      </div>
+
                       {(booking.companionFirstName || booking.companionLastName) && (
                         <div className="card-section">
                           <h4>Companion Details</h4>
@@ -1492,13 +1510,7 @@ function OldBookings() {
 
                   <div className="form-group">
                     <label>Phone *</label>
-                    <input
-                      type="tel"
-                      name="phone"
-                      value={editFormData.phone}
-                      onChange={handleEditFormChange}
-                      required
-                    />
+                    <PhoneInput name="phone" value={editFormData.phone} onChange={handleEditFormChange} original={editingBooking?.phone || ''} required />
                   </div>
 
                   <div className="form-group">
@@ -1711,13 +1723,7 @@ function OldBookings() {
 
                   <div className="form-group">
                     <label>Companion Number</label>
-                    <input
-                      type="tel"
-                      name="companionPhone"
-                      value={editFormData.companionPhone}
-                      onChange={handleEditFormChange}
-                      placeholder="Optional"
-                    />
+                    <PhoneInput name="companionPhone" value={editFormData.companionPhone} onChange={handleEditFormChange} original={editingBooking?.companionPhone || ''} placeholder="Optional" />
                   </div>
 
                   <div className="form-group">

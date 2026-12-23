@@ -171,8 +171,9 @@ export default function KanbanBoard() {
   };
 
   const shiftDate = delta => {
-    const d = new Date(date + 'T00:00:00');
-    d.setDate(d.getDate() + delta);
+    // Pure calendar arithmetic in UTC, so the local time zone can't shift the day
+    const d = new Date(date + 'T00:00:00Z');
+    d.setUTCDate(d.getUTCDate() + delta);
     setDate(d.toISOString().split('T')[0]);
   };
 

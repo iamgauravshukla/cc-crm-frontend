@@ -4,6 +4,7 @@ import { getBookingById, updateBooking } from '../services/api';
 import { useConfig } from '../hooks/useConfig';
 import PromoSelect from './PromoSelect';
 import { EMAIL_HINT, EMAIL_INPUT_PATTERN, tidyEmail } from '../utils/email';
+import PhoneInput from './PhoneInput';
 
 /**
  * Reusable "Edit Booking" flyout — the same editing capability as Master Bookings,
@@ -23,6 +24,7 @@ function BookingEditModal({ booking, onClose, onSaved }) {
   const [form, setForm]       = useState(null);
   const [origPrice, setOrig]  = useState(0);
   const [origEmail, setOrigEmail] = useState('');
+  const [origPhones, setOrigPhones] = useState({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving]   = useState(false);
   const [error, setError]     = useState('');
@@ -75,6 +77,7 @@ function BookingEditModal({ booking, onClose, onSaved }) {
           dbStatus: b.dbStatus || 'Approved',
         });
         setOrigEmail(b.email || '');
+        setOrigPhones({ phone: b.phone || '', companionPhone: b.companionPhone || '' });
       } catch (err) {
         if (alive) setError('Failed to load booking details');
       } finally {
@@ -191,7 +194,7 @@ function BookingEditModal({ booking, onClose, onSaved }) {
               </div>
               <div className="form-group">
                 <label>Phone</label>
-                <input type="text" name="phone" value={form.phone} onChange={change} />
+                <PhoneInput name="phone" value={form.phone} onChange={change} original={origPhones.phone} />
               </div>
               <div className="form-group">
                 <label>Instagram / Social</label>
@@ -216,7 +219,7 @@ function BookingEditModal({ booking, onClose, onSaved }) {
               </div>
               <div className="form-group">
                 <label>Companion Number</label>
-                <input type="tel" name="companionPhone" value={form.companionPhone} onChange={change} placeholder="Optional" />
+                <PhoneInput name="companionPhone" value={form.companionPhone} onChange={change} original={origPhones.companionPhone} placeholder="Optional" />
               </div>
               <div className="form-group">
                 <label>Treatment Area</label>

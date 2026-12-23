@@ -29,6 +29,8 @@ const FIXED = {
   dbStatus:       VALIDATION,
   paymentMode:    { cash: '#00c875', debit: '#ff7575', credit: '#784bd1', other: '#a0a0a0' },
   gender:         { female: '#ff5ac4', male: '#579bfc', other: '#a0a0a0' },
+  // Website Leads status
+  lead:           { new: '#579bfc', contacted: '#fdab3d', booked: '#00c875', 'not interested': '#5f6368' },
 };
 // For values without a fixed colour (promos, statuses added later in Configuration)
 const PALETTE = ['#8e44c9', '#fdab3d', '#4eccc6', '#ff642e', '#9cd326', '#579bfc', '#d6106f', '#cab641', '#7f5347', '#225091', '#037f4c', '#bb3354'];

@@ -4,6 +4,8 @@ import { createBooking } from '../services/api';
 import { useConfig } from '../hooks/useConfig';
 import PromoSelect from '../components/PromoSelect';
 import { EMAIL_HINT, EMAIL_INPUT_PATTERN, tidyEmail } from '../utils/email';
+import { PHONE_HINT } from '../utils/phone';
+import PhoneInput from '../components/PhoneInput';
 import Sidebar from '../components/Sidebar';
 import Loader from '../components/Loader';
 import { FiUser, FiCalendar, FiDollarSign, FiUsers, FiFileText, FiCheck } from 'react-icons/fi';
@@ -210,14 +212,8 @@ function CreateBooking() {
 
                   <div className="form-group">
                     <label>Phone <span className="required">*</span></label>
-                    <input
-                      type="tel"
-                      name="phone"
-                      value={formData.phone}
-                      onChange={handleChange}
-                      placeholder="Enter phone number"
-                      required
-                    />
+                    <PhoneInput name="phone" value={formData.phone} onChange={handleChange} required />
+                    <small className="form-hint">{PHONE_HINT}</small>
                   </div>
 
                   <div className="form-group">
@@ -418,13 +414,7 @@ function CreateBooking() {
 
                   <div className="form-group">
                     <label>Companion Number</label>
-                    <input
-                      type="tel"
-                      name="companionPhone"
-                      value={formData.companionPhone}
-                      onChange={handleChange}
-                      placeholder="Phone number (optional)"
-                    />
+                    <PhoneInput name="companionPhone" value={formData.companionPhone} onChange={handleChange} placeholder="Phone number (optional)" />
                   </div>
 
                   <div className="form-group">

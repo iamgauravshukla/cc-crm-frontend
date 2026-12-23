@@ -11,13 +11,15 @@ import { toFilterParams } from '../utils/bookingFilters';
 import { branchColor } from '../utils/branchColors';
 import './SalesReport.css';
 import { peso, pesoShort } from '../utils/format';
+import { todayManila } from '../utils/dates';
 
 const pesoFull = (v) => peso(v);
 
+// This month so far (1st → today), in Manila time. Building the 1st as a local Date and
+// calling toISOString() turned it into the last day of the previous month (UTC+8).
 const initDefaultDateRange = () => {
-  const now = new Date();
-  const start = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
-  const end   = now.toISOString().split('T')[0];
+  const end   = todayManila();
+  const start = `${end.slice(0, 8)}01`;
   const display = `${start} – ${end}`;
   return [
     { id: 'default-date', field: 'dateRange', fieldLabel: 'Date Range', operator: 'is', value: 'custom', dateFrom: start, dateTo: end, displayValue: display },
@@ -226,82 +228,77 @@ const SalesReport = () => {
     );
   }
 
-  // Daily Sales Chart Options
+  // Range Sales Overview: horizontal bars, biggest branch first, so every branch name
+  // reads in full and each bar carries its amount and share of the total.
+  const rangeBranches = [...rangeSales.byBranch].sort((x, y) => y.sales - x.sales);
+  const rangeTotal = rangeSales.overall || 0;
+  const rangeSaleCount = rangeSales.count ?? null;
+  const shareOf = (v) => (rangeTotal ? `${(v / rangeTotal * 100).toFixed(1)}%` : '0%');
+  const rangeChartHeight = Math.max(300, rangeBranches.length * 38 + 60);
+  const rangeMax = Math.max(0, ...rangeBranches.map(b => b.sales));
+  const axisText = isDarkMode ? '#cbd5e1' : '#475569';
+
   const dailySalesChartOptions = salesData ? {
     ...getChartTheme(),
     chart: {
       ...getChartTheme().chart,
       type: 'bar',
-      height: '100%',
+      stacked: true,            // only so ApexCharts draws the "total" label just past each bar's end
+      toolbar: { show: false },
       events: {
         dataPointSelection: (_ev, _ctx, config) => {
-          const branch = rangeSales.byBranch[config.dataPointIndex]?.branch;
+          const branch = rangeBranches[config.dataPointIndex]?.branch;
           if (branch) handleSalesBarClick(branch);
         }
       }
     },
     plotOptions: {
       bar: {
-        borderRadius: 6,
+        horizontal: true,
+        borderRadius: 5,
+        borderRadiusApplication: 'end',
+        barHeight: '68%',
         distributed: true,
-        cursor: 'pointer',
         dataLabels: {
-          position: 'top'
+          total: {
+            enabled: true,
+            formatter: (v) => `${pesoShort(v)} · ${shareOf(v)}`,
+            offsetX: 6,
+            style: { fontSize: '11.5px', fontWeight: 600, color: axisText }
+          }
         }
       }
     },
     legend: { show: false },
     states: { active: { filter: { type: 'darken', value: 0.7 } } },
-    dataLabels: {
-      enabled: true,
-      formatter: pesoShort,
-      offsetY: -18,
-      style: {
-        fontSize: '10px',
-        fontWeight: 600,
-        colors: [isDarkMode ? '#cbd5e1' : '#64748b']
-      }
-    },
+    dataLabels: { enabled: false },
+    grid: { ...getChartTheme().grid, xaxis: { lines: { show: true } }, yaxis: { lines: { show: false } }, padding: { right: 24 } },
     xaxis: {
-      categories: rangeSales.byBranch.map(b => b.branch),
-      labels: {
-        rotate: -35,
-        rotateAlways: rangeSales.byBranch.length > 6,
-        trim: true,
-        hideOverlappingLabels: true,
-        style: {
-          fontSize: '11px',
-          colors: isDarkMode ? '#cbd5e1' : '#64748b'
-        }
-      }
+      categories: rangeBranches.map(b => b.branch),
+      min: 0,
+      max: rangeMax ? rangeMax * 1.28 : undefined,     // room for the label at the end of the longest bar
+      tickAmount: 5,
+      labels: { formatter: pesoShort, style: { fontSize: '11px', colors: axisText } }
     },
     yaxis: {
-      labels: {
-        formatter: pesoShort,
-        style: {
-          colors: isDarkMode ? '#cbd5e1' : '#64748b'
-        }
-      }
+      labels: { maxWidth: 130, style: { fontSize: '12px', fontWeight: 500, colors: axisText } }
     },
     tooltip: {
       theme: isDarkMode ? 'dark' : 'light',
-      y: { formatter: pesoFull }
-    },
-    colors: rangeSales.byBranch.map((b, i) => branchColor(b.branch, i)),
-    title: {
-      text: 'By Branch — click a bar for its bookings',
-      align: 'left',
-      margin: 4,
-      style: {
-        fontSize: '12px',
-        color: isDarkMode ? '#cbd5e1' : '#64748b'
+      custom: ({ dataPointIndex }) => {
+        const b = rangeBranches[dataPointIndex];
+        if (!b) return '';
+        const avg = b.count ? ` · avg ${pesoFull(Math.round(b.sales / b.count))}` : '';
+        return `<div class="sr-tip"><strong>${b.branch}</strong><span>${pesoFull(b.sales)} · ${shareOf(b.sales)} of total</span>`
+          + `${b.count != null ? `<span>${b.count.toLocaleString('en-PH')} sale${b.count === 1 ? '' : 's'}${avg}</span>` : ''}<em>Click for its bookings</em></div>`;
       }
-    }
+    },
+    colors: rangeBranches.map((b, i) => branchColor(b.branch, i)),
   } : {};
 
   const dailySalesSeries = salesData ? [{
     name: 'Range Sales',
-    data: rangeSales.byBranch.map(b => b.sales)
+    data: rangeBranches.map(b => b.sales)
   }] : [];
 
   // First & Second Half Sales Comparison
@@ -684,14 +681,14 @@ const SalesReport = () => {
               <h1>Sales Report</h1>
               <p className="page-subtitle">Sales = "Arrived &amp; bought", "Arrived not potential" &amp; "Comeback &amp; bought" | Range: {rangeDisplay}</p>
             </div>
-            <div className="header-actions">
-              <QuickFilterBar
-                fields={filterFields}
-                activeFilters={activeFilters}
-                onChange={(f) => setActiveFilters(f)}
-                resultLabel="bookings"
-              />
-            </div>
+          </div>
+          <div className="sr-filter-row">
+            <QuickFilterBar
+              fields={filterFields}
+              activeFilters={activeFilters}
+              onChange={(f) => setActiveFilters(f)}
+              resultLabel="bookings"
+            />
           </div>
           {/* rangeError removed — validation handled by QuickFilterBar */}
        
@@ -888,17 +885,27 @@ const SalesReport = () => {
           <div className="charts-grid">
             {/* Daily Sales */}
             <div className="chart-card">
-              <div className="chart-header">
-                <h3>Range Sales Overview</h3>
-                <span className="chart-subtitle">Range: {rangeDisplay}</span>
+              <div className="chart-header sr-overview-header">
+                <div>
+                  <h3>Range Sales Overview</h3>
+                  <span className="chart-subtitle">By branch · {rangeDisplay} · click a bar for its bookings</span>
+                </div>
+                <div className="sr-overview-total">
+                  <span className="sr-overview-label">Total sales</span>
+                  <strong>{pesoFull(rangeTotal)}</strong>
+                  <span className="sr-overview-meta">
+                    {rangeSaleCount != null && `${rangeSaleCount.toLocaleString('en-PH')} sales · `}
+                    {rangeBranches.length} branch{rangeBranches.length === 1 ? '' : 'es'}
+                  </span>
+                </div>
               </div>
-              <div className="chart-content">
-                {rangeSales.byBranch.length > 0 ? (
+              <div className="chart-content" style={{ minHeight: rangeChartHeight }}>
+                {rangeBranches.length > 0 ? (
                   <ReactApexChart
                     options={dailySalesChartOptions}
                     series={dailySalesSeries}
                     type="bar"
-                    height="100%"
+                    height={rangeChartHeight}
                   />
                 ) : (
                   <div className="no-data">No sales data for selected range</div>
