@@ -23,10 +23,13 @@
  *   noEmpty      – hides the "is empty" conditions (they only exist on stackable fields and dates)
  *
  * Filter shape: { id, field, fieldLabel, operator, value, values?, dateFrom, dateTo, min?, max?, displayValue }
+ *
+ * Several filters can be queued in the builder ("+ Add another") and applied in one go,
+ * so the page reloads once instead of once per filter.
  */
 
 import React, { useState } from 'react';
-import { FiFilter, FiX } from 'react-icons/fi';
+import { FiFilter, FiX, FiPlus } from 'react-icons/fi';
 import { todayManila } from '../utils/dates';
 
 const EMPTY_OPS = ['is empty', 'is not empty'];
@@ -79,6 +82,50 @@ const isComplete = (cfg, b) => {
 };
 const rangeInverted = (b) => b.from !== '' && b.to !== '' && Number(b.from) > Number(b.to);
 
+// The filter object for what the builder holds
+const toFilter = (cfg, b, id) => {
+  const blank = isEmptyOp(b.operator);
+  const isRange = cfg.type === 'range';
+  return {
+    id,
+    field: b.field,
+    fieldLabel: cfg.fieldLabel,
+    operator: b.operator,
+    value: blank ? '' : cfg.type === 'daterange' ? 'custom' : cfg.multiSelect ? b.values.join(',') : b.value.trim(),
+    values: cfg.multiSelect && !blank ? b.values : undefined,
+    dateFrom: isRange || blank ? '' : b.from,
+    dateTo:   isRange || blank ? '' : b.to,
+    min: isRange ? b.from : undefined,
+    max: isRange ? b.to : undefined,
+    displayValue: describe(cfg, b),
+  };
+};
+
+// Adds one filter to a list. A field that can't stack replaces its earlier filter. On a
+// list field that can, the same condition twice merges ("is Scheduled" + "is Pending" →
+// "is Scheduled, Pending"): kept apart, the two would together match nothing.
+const addTo = (list, f, cfg) => {
+  if (!cfg?.stack) return [...list.filter(x => x.field !== f.field), f];
+  const same = cfg.multiSelect && f.values && list.find(x => x.field === f.field && x.operator === f.operator && x.values);
+  if (!same) return [...list, f];
+  const values = [...new Set([...same.values, ...f.values])];
+  const merged = { ...same, values, value: values.join(','), displayValue: describe(cfg, { operator: f.operator, values }) };
+  return list.map(x => (x === same ? merged : x));
+};
+
+// Back from a filter object to the builder's form
+const toBuilder = (c, f) => ({
+  field: f.field,
+  operator: f.operator || 'is',
+  value: c.multiSelect ? '' : (f.value || ''),
+  values: c.multiSelect ? (f.values || String(f.value || '').split(',').filter(Boolean)) : [],
+  from: (c.type === 'range' ? f.min : f.dateFrom) ?? '',
+  to:   (c.type === 'range' ? f.max : f.dateTo) ?? '',
+});
+
+let seq = 0;
+const newId = () => `${Date.now()}-${seq++}`;
+
 function DateInputs({ cfg, b, patch }) {
   const cap = cfg.allowFuture ? undefined : todayManila();
   const fromMax = b.to && (!cap || b.to < cap) ? b.to : cap;
@@ -107,14 +154,16 @@ export default function QuickFilterBar({
   const [editingId, setEditingId] = useState(null);
   const [b, setB]                 = useState(BLANK);      // the filter being built
   const [optionQuery, setOptionQuery] = useState('');     // narrows long option lists
+  const [queued, setQueued]       = useState([]);         // filters added but not applied yet
 
   const patch = (p) => setB(prev => ({ ...prev, ...p }));
   const cfg = fields.find(f => f.key === b.field);
   const operators = operatorsFor(cfg);
   const groups = [...new Set(fields.map(f => f.group || ''))];
 
-  const show = (state, id) => { setB(state); setEditingId(id); setOptionQuery(''); setOpen(true); };
-  const close = () => { setOpen(false); setEditingId(null); setB(BLANK); };
+  const show = (state, id) => { setB(state); setEditingId(id); setOptionQuery(''); setQueued([]); setOpen(true); };
+  const close = () => { setOpen(false); setEditingId(null); setB(BLANK); setQueued([]); };
+  const fieldCfg = (key) => fields.find(f => f.key === key);
 
   const pickField = (key) => {
     setOptionQuery('');
@@ -122,40 +171,42 @@ export default function QuickFilterBar({
   };
 
   const openEdit = (f) => {
-    const c = fields.find(x => x.key === f.field);
+    const c = fieldCfg(f.field);
     if (!c) return; // e.g. an old saved view's field — it can be removed, not edited
-    show({
-      field: f.field,
-      operator: f.operator || 'is',
-      value: c.multiSelect ? '' : (f.value || ''),
-      values: c.multiSelect ? (f.values || String(f.value || '').split(',').filter(Boolean)) : [],
-      from: (c.type === 'range' ? f.min : f.dateFrom) ?? '',
-      to:   (c.type === 'range' ? f.max : f.dateTo) ?? '',
-    }, f.id);
+    show(toBuilder(c, f), f.id);
+  };
+
+  const ready = isComplete(cfg, b);
+  const started = !!b.field && !ready;            // a field picked but its value not finished
+  // What "Apply" would add: the queued filters, plus the one on screen if it is finished
+  const toApply = editingId ? [] : ready ? addTo(queued, toFilter(cfg, b, newId()), cfg) : queued;
+  const canApply = editingId ? ready : toApply.length > 0 && !started;
+
+  // "+ Add another": park the finished filter and start a fresh one
+  const queueCurrent = () => {
+    if (!ready || editingId) return;
+    setQueued(addTo(queued, toFilter(cfg, b, newId()), cfg));
+    setB(BLANK);
+    setOptionQuery('');
+  };
+
+  // Take a queued filter back into the form to change it
+  const editQueued = (f) => {
+    const c = fieldCfg(f.field);
+    if (!c) return;
+    const rest = queued.filter(x => x.id !== f.id);
+    setQueued(ready ? addTo(rest, toFilter(cfg, b, newId()), cfg) : rest);
+    setB(toBuilder(c, f));
+    setOptionQuery('');
   };
 
   const apply = () => {
-    if (!isComplete(cfg, b)) return;
-    const blank = isEmptyOp(b.operator);
-    const isRange = cfg.type === 'range';
-    const next = {
-      id: editingId || Date.now().toString(),
-      field: b.field,
-      fieldLabel: cfg.fieldLabel,
-      operator: b.operator,
-      value: blank ? '' : cfg.type === 'daterange' ? 'custom' : cfg.multiSelect ? b.values.join(',') : b.value.trim(),
-      values: cfg.multiSelect && !blank ? b.values : undefined,
-      dateFrom: isRange || blank ? '' : b.from,
-      dateTo:   isRange || blank ? '' : b.to,
-      min: isRange ? b.from : undefined,
-      max: isRange ? b.to : undefined,
-      displayValue: describe(cfg, b),
-    };
-    onChange(
-      editingId ? activeFilters.map(f => f.id === editingId ? next : f)
-      : cfg.stack ? [...activeFilters, next]
-      : [...activeFilters.filter(f => f.field !== b.field), next]
-    );
+    if (!canApply) return;
+    if (editingId) {
+      onChange(activeFilters.map(f => f.id === editingId ? toFilter(cfg, b, editingId) : f));
+    } else {
+      onChange(toApply.reduce((list, f) => addTo(list, f, fieldCfg(f.field)), activeFilters));
+    }
     close();
   };
 
@@ -208,9 +259,26 @@ export default function QuickFilterBar({
       {open && (
         <div className="qf-builder">
           <div className="qf-builder-header">
-            <span>{editingId ? 'Edit filter' : 'Add filter'}</span>
+            <span>{editingId ? 'Edit filter' : queued.length ? 'Add filters' : 'Add filter'}</span>
             <button type="button" className="qf-builder-close" onClick={close} aria-label="Close"><FiX size={15} /></button>
           </div>
+
+          {queued.length > 0 && (
+            <div className="qf-queued" aria-live="polite">
+              <span className="qf-queued-label">Ready to apply</span>
+              {queued.map(f => (
+                <div key={f.id} className="qf-chip qf-chip-queued" onClick={() => editQueued(f)} title="Click to change">
+                  <span className="qf-chip-field">{f.fieldLabel}</span>
+                  <span className="qf-chip-sep">:</span>
+                  <span className="qf-chip-value">{f.displayValue}</span>
+                  <button type="button" className="qf-chip-remove" aria-label={`Remove ${f.fieldLabel} filter`}
+                    onClick={e => { e.stopPropagation(); setQueued(queued.filter(x => x.id !== f.id)); }}>
+                    <FiX size={11} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
 
           <div className="qf-builder-body">
             <div className="qf-builder-row">
@@ -310,9 +378,16 @@ export default function QuickFilterBar({
           </div>
 
           <div className="qf-builder-footer">
+            {!editingId && (
+              <button type="button" className="qf-builder-another" disabled={!ready} onClick={queueCurrent}
+                title={ready ? 'Keep this filter and add one more before applying' : 'Finish this filter first'}>
+                <FiPlus size={14} /> Add another
+              </button>
+            )}
+            {started && queued.length > 0 && <span className="qf-builder-hint">Finish or clear this filter to apply</span>}
             <button type="button" className="qf-builder-cancel" onClick={close}>Cancel</button>
-            <button type="button" className="qf-builder-apply" disabled={!isComplete(cfg, b)} onClick={apply}>
-              {editingId ? 'Update filter' : 'Apply filter'}
+            <button type="button" className="qf-builder-apply" disabled={!canApply} onClick={apply}>
+              {editingId ? 'Update filter' : toApply.length > 1 ? `Apply ${toApply.length} filters` : 'Apply filter'}
             </button>
           </div>
         </div>
